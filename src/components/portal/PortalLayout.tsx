@@ -1,4 +1,5 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { paymentSummary } from "@/lib/store-api";
 import {
   Bell,
   BellOff,
@@ -21,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/lib/api-client";
-import { useAuth } from "@/lib/auth-context";
+import { isAdminOnly, useAuth } from "@/lib/auth-context";
 import { formatApiError } from "@/lib/format-api-error";
 import { usePortal } from "@/lib/portal-store";
 import { ChatDrawer } from "@/components/portal/ChatDrawer";
@@ -83,8 +84,11 @@ export function PortalLayout({
   useEffect(() => {
     if (!isBootstrapping && !isAuthenticated) {
       void navigate({ to: "/login" });
+    } else if (!isBootstrapping && isAdminOnly(vendor)) {
+      // Staff accounts have no store — the vendor pages would be empty.
+      void navigate({ to: "/admin-portal" });
     }
-  }, [isAuthenticated, isBootstrapping, navigate]);
+  }, [isAuthenticated, isBootstrapping, navigate, vendor]);
 
   useEffect(() => {
     enablePush();
@@ -380,7 +384,7 @@ function WelcomeBanner() {
         {profile.town || profile.county
           ? ` · ${[profile.town, profile.county].filter(Boolean).join(", ")}`
           : ""}
-        {profile.till ? ` · Till ${profile.till}` : ""}
+        {paymentSummary(profile) ? ` · ${paymentSummary(profile)}` : " · No payment details"}
       </span>
     </div>
   );

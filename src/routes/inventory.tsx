@@ -3,6 +3,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Archive,
   ArrowUpDown,
+  Eye,
+  EyeOff,
+  MousePointerClick,
   Pencil,
   Plus,
   Search,
@@ -19,6 +22,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Select,
   SelectContent,
@@ -93,6 +106,55 @@ const emptyDraft = (): ProductWriteBody => ({
   imageUrlTouched: false,
 });
 
+type ConfirmAction = "publish" | "unpublish" | "archive" | "delete" | "toggle";
+
+function confirmCopy(action: ConfirmAction, p: Product) {
+  switch (action) {
+    case "publish":
+      return {
+        title: "Show in the app?",
+        body: `${p.name} will be visible to farmers in the SalamaFarm mobile app straight away.`,
+        cta: "Show in app",
+        destructive: false,
+      };
+    case "unpublish":
+      return {
+        title: "Hide from the app?",
+        body: `${p.name} will be hidden from the SalamaFarm mobile app. It stays in your inventory and you can show it again any time.`,
+        cta: "Hide",
+        destructive: false,
+      };
+    case "archive":
+      return {
+        title: "Archive product?",
+        body: `${p.name} will be archived and hidden from the marketplace.`,
+        cta: "Archive",
+        destructive: false,
+      };
+    case "toggle":
+      return p.active
+        ? {
+            title: "Deactivate product?",
+            body: `${p.name} will be marked inactive and hidden from farmers until you turn it back on.`,
+            cta: "Deactivate",
+            destructive: false,
+          }
+        : {
+            title: "Activate product?",
+            body: `${p.name} will be marked active again.`,
+            cta: "Activate",
+            destructive: false,
+          };
+    case "delete":
+      return {
+        title: "Delete product?",
+        body: `${p.name} will be permanently removed from your inventory. This cannot be undone.`,
+        cta: "Delete",
+        destructive: true,
+      };
+  }
+}
+
 type DrawerState =
   | { mode: "create"; draft: ProductWriteBody }
   | { mode: "edit"; id: string; draft: ProductWriteBody };
@@ -131,6 +193,16 @@ function InventoryPage() {
   const [csvOpen, setCsvOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [confirm, setConfirm] = useState<{ action: ConfirmAction; product: Product } | null>(null);
+
+  const runConfirmed = () => {
+    if (!confirm) return;
+    const { action, product } = confirm;
+    setConfirm(null);
+    if (action === "delete") void onDelete(product);
+    else if (action === "toggle") void onToggle(product);
+    else void onPublicationAction(product, action);
+  };
 
   const rows = useMemo(() => {
     const list = products.filter(
@@ -165,10 +237,10 @@ function InventoryPage() {
     try {
       if (action === "publish") {
         await publishProduct(p.id);
-        toast.success(`${p.name} submitted for admin review`);
+        toast.success(`${p.name} is now visible in the app`);
       } else if (action === "unpublish") {
         await unpublishProduct(p.id);
-        toast.success(`${p.name} moved to drafts`);
+        toast.success(`${p.name} hidden from the app`);
       } else {
         await archiveProduct(p.id);
         toast.success(`${p.name} archived`);
@@ -275,26 +347,29 @@ function InventoryPage() {
                   <TableHead className="text-right">Price</TableHead>
                   <TableHead>Expiry</TableHead>
                   <TableHead>Stock status</TableHead>
-                  <TableHead>Publication</TableHead>
+                  <TableHead className="text-right" title="Taps on this product in the mobile app">
+                    Clicks
+                  </TableHead>
+                  <TableHead>In app</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {productsLoading && products.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
+                    <TableCell colSpan={10} className="py-10 text-center text-muted-foreground">
                       Loading products…
                     </TableCell>
                   </TableRow>
                 ) : rows.length === 0 && products.length === 0 && !filtersActive ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
+                    <TableCell colSpan={10} className="py-10 text-center text-muted-foreground">
                       No products yet — add your first product or import a CSV
                     </TableCell>
                   </TableRow>
                 ) : rows.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
+                    <TableCell colSpan={10} className="py-10 text-center text-muted-foreground">
                       No products match your filters.
                     </TableCell>
                   </TableRow>
@@ -352,39 +427,49 @@ function InventoryPage() {
                             {stockState === "Clearance" ? "Clearance Candidate" : stockState}
                           </Badge>
                         </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          <span className="inline-flex items-center gap-1">
+                            <MousePointerClick className="h-3.5 w-3.5 text-muted-foreground" />
+                            {p.clicks}
+                          </span>
+                        </TableCell>
                         <TableCell>
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Badge
                               variant={
-                                p.status === "published"
+                                p.status === "published" && p.active
                                   ? "default"
-                                  : p.status === "pending"
-                                    ? "secondary"
-                                    : "outline"
+                                  : p.status === "archived"
+                                    ? "outline"
+                                    : "secondary"
                               }
                             >
-                              {p.status === "pending"
-                                ? "Pending review"
-                                : p.status.charAt(0).toUpperCase() + p.status.slice(1)}
+                              {p.status === "archived"
+                                ? "Archived"
+                                : p.status === "draft"
+                                  ? "Hidden"
+                                  : p.active
+                                    ? "Live"
+                                    : "Inactive"}
                             </Badge>
                             {p.status === "draft" && (
                               <Button
                                 size="sm"
                                 variant="outline"
                                 disabled={rowBusy}
-                                onClick={() => void onPublicationAction(p, "publish")}
+                                onClick={() => setConfirm({ action: "publish", product: p })}
                               >
-                                Submit for review
+                                <Eye className="mr-1 h-3.5 w-3.5" /> Show
                               </Button>
                             )}
-                            {(p.status === "published" || p.status === "pending") && (
+                            {p.status === "published" && (
                               <Button
                                 size="sm"
                                 variant="outline"
                                 disabled={rowBusy}
-                                onClick={() => void onPublicationAction(p, "unpublish")}
+                                onClick={() => setConfirm({ action: "unpublish", product: p })}
                               >
-                                {p.status === "pending" ? "Withdraw" : "Unpublish"}
+                                <EyeOff className="mr-1 h-3.5 w-3.5" /> Hide
                               </Button>
                             )}
                             {p.status !== "archived" && (
@@ -392,7 +477,7 @@ function InventoryPage() {
                                 size="icon"
                                 variant="ghost"
                                 disabled={rowBusy}
-                                onClick={() => void onPublicationAction(p, "archive")}
+                                onClick={() => setConfirm({ action: "archive", product: p })}
                                 aria-label={`Archive ${p.name}`}
                                 title="Archive product"
                               >
@@ -406,7 +491,7 @@ function InventoryPage() {
                             <Switch
                               checked={p.active}
                               disabled={rowBusy}
-                              onCheckedChange={() => void onToggle(p)}
+                              onCheckedChange={() => setConfirm({ action: "toggle", product: p })}
                               aria-label="Toggle active"
                             />
                             <Button
@@ -423,7 +508,9 @@ function InventoryPage() {
                               size="icon"
                               variant="ghost"
                               disabled={rowBusy}
-                              onClick={() => void onDelete(p)}
+                              onClick={() => setConfirm({ action: "delete", product: p })}
+                              aria-label={`Delete ${p.name}`}
+                              title="Delete product"
                             >
                               <Trash2 className="h-4 w-4 text-destructive" />
                             </Button>
@@ -440,6 +527,33 @@ function InventoryPage() {
       </Card>
 
       <CsvImportDialog open={csvOpen} onOpenChange={setCsvOpen} />
+
+      <AlertDialog open={confirm !== null} onOpenChange={(v) => !v && setConfirm(null)}>
+        {confirm &&
+          (() => {
+            const copy = confirmCopy(confirm.action, confirm.product);
+            return (
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{copy.title}</AlertDialogTitle>
+                  <AlertDialogDescription>{copy.body}</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    className={cn(
+                      copy.destructive &&
+                        "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+                    )}
+                    onClick={runConfirmed}
+                  >
+                    {copy.cta}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            );
+          })()}
+      </AlertDialog>
 
       <ProductDrawer
         state={drawer}
@@ -510,7 +624,7 @@ function ProductDrawer({
             <SheetHeader>
               <SheetTitle>{state.mode === "edit" ? "Edit product" : "Add new product"}</SheetTitle>
               <SheetDescription>
-                Details shown to farmers browsing the SalamaFarm mobile app.
+                Saved products appear in the SalamaFarm mobile app immediately.
               </SheetDescription>
             </SheetHeader>
 
@@ -580,9 +694,7 @@ function ProductDrawer({
               </div>
               <ImageUploader
                 value={draft.imageUrl}
-                onUploaded={(url) =>
-                  setDraft({ ...draft, imageUrl: url, imageUrlTouched: true })
-                }
+                onUploaded={(url) => setDraft({ ...draft, imageUrl: url, imageUrlTouched: true })}
                 onRemoved={() => setDraft({ ...draft, imageUrl: null, imageUrlTouched: true })}
                 disabled={saving}
               />

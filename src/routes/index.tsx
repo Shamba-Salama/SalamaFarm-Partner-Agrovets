@@ -1,6 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
+  MousePointerClick,
+  Wallet,
   MapPin,
   MessagesSquare,
   Package,
@@ -27,6 +30,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatKES, prepareWeeklySalesChartRows, stockStatus, usePortal } from "@/lib/portal-store";
 import { ChannelBadge } from "@/components/portal/ChatDrawer";
+import { fetchProductClicks, type ProductClickStats } from "@/lib/analytics-api";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -64,6 +68,18 @@ function DashboardPage() {
     appVisitsReady,
   } = usePortal();
 
+  const [clicks, setClicks] = useState<ProductClickStats | null>(null);
+  const [clicksFailed, setClicksFailed] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    fetchProductClicks()
+      .then((stats) => !cancelled && setClicks(stats))
+      .catch(() => !cancelled && setClicksFailed(true));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const revenue = orders.reduce((s, o) => s + o.amount, 0);
   const pending = orders.filter((o) => o.status === "Pending").length;
   const alerts = products.filter((p) => stockStatus(p) !== "In Stock");
@@ -94,7 +110,18 @@ function DashboardPage() {
 
   return (
     <PortalLayout title="Dashboard Overview" subtitle={subtitle}>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 sm:gap-4">
+      {!profile.paymentConfigured && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-600/30 bg-amber-50 p-3 text-sm text-amber-900">
+          <Wallet className="h-4 w-4 shrink-0" />
+          <span className="min-w-0 flex-1">
+            Add your M-Pesa payment details so customers know where to pay at checkout.
+          </span>
+          <Button asChild size="sm" variant="outline">
+            <Link to="/settings">Set up payments</Link>
+          </Button>
+        </div>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 sm:gap-4">
         <Metric
           icon={TrendingUp}
           label="Total revenue"
@@ -120,6 +147,14 @@ function DashboardPage() {
           note="Customers awaiting a check-in"
         />
         <Metric icon={MapPin} label="App Visits" value={appVisitsHeadline} note={appVisitsNote} />
+        <Metric
+          icon={MousePointerClick}
+          label="Product clicks (7 days)"
+          value={clicks ? String(clicks.last7Days) : clicksFailed ? "—" : "…"}
+          note={
+            clicks ? `${clicks.today} today · ${clicks.total} all time` : "Taps in the mobile app"
+          }
+        />
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-3">
@@ -207,7 +242,10 @@ function DashboardPage() {
           </CardHeader>
           <CardContent className="space-y-2">
             {alerts.slice(0, 5).map((p) => (
-              <div key={p.id} className="flex items-center gap-3 rounded-md border border-border p-2.5">
+              <div
+                key={p.id}
+                className="flex items-center gap-3 rounded-md border border-border p-2.5"
+              >
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-muted text-lg">
                   {p.image}
                 </span>
@@ -257,6 +295,50 @@ function DashboardPage() {
             ))}
             <Button asChild variant="outline" size="sm" className="w-full">
               <Link to="/orders">Open sales & orders log</Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <MousePointerClick className="h-4 w-4 text-primary" /> Most-clicked products
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {!clicks ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                {clicksFailed ? "Could not load click stats." : "Loading…"}
+              </p>
+            ) : clicks.topProducts.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                No clicks yet. They appear here when farmers tap your products in the app.
+              </p>
+            ) : (
+              clicks.topProducts.slice(0, 5).map((p) => (
+                <div
+                  key={p.id}
+                  className="flex items-center gap-2 rounded-md border border-border p-2.5"
+                >
+                  <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded bg-muted">
+                    {p.imageUrl ? (
+                      <img src={p.imageUrl} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      p.emoji
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{p.name}</span>
+                  <span className="text-right text-xs text-muted-foreground">
+                    <span className="block text-sm font-semibold tabular-nums text-foreground">
+                      {p.last7Days}
+                    </span>
+                    {p.total} total
+                  </span>
+                </div>
+              ))
+            )}
+            <Button asChild variant="outline" size="sm" className="w-full">
+              <Link to="/inventory">See clicks for every product</Link>
             </Button>
           </CardContent>
         </Card>

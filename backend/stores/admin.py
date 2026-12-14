@@ -10,12 +10,13 @@ class AgrovetStoreAdmin(admin.ModelAdmin):
         "owner",
         "town",
         "county",
+        "payment_method",
         "till",
         "open",
         "onboarded",
         "updated_at",
     )
-    list_filter = ("open", "onboarded", "county")
+    list_filter = ("open", "onboarded", "payment_method", "county")
     search_fields = (
         "name",
         "town",

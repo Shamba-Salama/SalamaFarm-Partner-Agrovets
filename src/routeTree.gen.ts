@@ -19,6 +19,11 @@ import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as AdminPortalIndexRouteImport } from './routes/admin-portal.index'
+import { Route as AdminPortalProductsRouteImport } from './routes/admin-portal.products'
+import { Route as AdminPortalPurchasesRouteImport } from './routes/admin-portal.purchases'
+import { Route as AdminPortalStoresIndexRouteImport } from './routes/admin-portal.stores.index'
+import { Route as AdminPortalStoresStoreIdRouteImport } from './routes/admin-portal.stores.$storeId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -70,6 +75,32 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminPortalIndexRoute = AdminPortalIndexRouteImport.update({
+  id: '/admin-portal/',
+  path: '/admin-portal/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminPortalProductsRoute = AdminPortalProductsRouteImport.update({
+  id: '/admin-portal/products',
+  path: '/admin-portal/products',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminPortalPurchasesRoute = AdminPortalPurchasesRouteImport.update({
+  id: '/admin-portal/purchases',
+  path: '/admin-portal/purchases',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminPortalStoresIndexRoute = AdminPortalStoresIndexRouteImport.update({
+  id: '/admin-portal/stores/',
+  path: '/admin-portal/stores/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminPortalStoresStoreIdRoute =
+  AdminPortalStoresStoreIdRouteImport.update({
+    id: '/admin-portal/stores/$storeId',
+    path: '/admin-portal/stores/$storeId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -82,6 +113,11 @@ export interface FileRoutesByFullPath {
   '/orders': typeof OrdersRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
+  '/admin-portal/products': typeof AdminPortalProductsRoute
+  '/admin-portal/purchases': typeof AdminPortalPurchasesRoute
+  '/admin-portal/': typeof AdminPortalIndexRoute
+  '/admin-portal/stores/$storeId': typeof AdminPortalStoresStoreIdRoute
+  '/admin-portal/stores/': typeof AdminPortalStoresIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -94,6 +130,11 @@ export interface FileRoutesByTo {
   '/orders': typeof OrdersRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
+  '/admin-portal/products': typeof AdminPortalProductsRoute
+  '/admin-portal/purchases': typeof AdminPortalPurchasesRoute
+  '/admin-portal': typeof AdminPortalIndexRoute
+  '/admin-portal/stores/$storeId': typeof AdminPortalStoresStoreIdRoute
+  '/admin-portal/stores': typeof AdminPortalStoresIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -107,6 +148,11 @@ export interface FileRoutesById {
   '/orders': typeof OrdersRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
+  '/admin-portal/products': typeof AdminPortalProductsRoute
+  '/admin-portal/purchases': typeof AdminPortalPurchasesRoute
+  '/admin-portal/': typeof AdminPortalIndexRoute
+  '/admin-portal/stores/$storeId': typeof AdminPortalStoresStoreIdRoute
+  '/admin-portal/stores/': typeof AdminPortalStoresIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -121,6 +167,11 @@ export interface FileRouteTypes {
     | '/orders'
     | '/reset-password'
     | '/settings'
+    | '/admin-portal/products'
+    | '/admin-portal/purchases'
+    | '/admin-portal/'
+    | '/admin-portal/stores/$storeId'
+    | '/admin-portal/stores/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -133,6 +184,11 @@ export interface FileRouteTypes {
     | '/orders'
     | '/reset-password'
     | '/settings'
+    | '/admin-portal/products'
+    | '/admin-portal/purchases'
+    | '/admin-portal'
+    | '/admin-portal/stores/$storeId'
+    | '/admin-portal/stores'
   id:
     | '__root__'
     | '/'
@@ -145,6 +201,11 @@ export interface FileRouteTypes {
     | '/orders'
     | '/reset-password'
     | '/settings'
+    | '/admin-portal/products'
+    | '/admin-portal/purchases'
+    | '/admin-portal/'
+    | '/admin-portal/stores/$storeId'
+    | '/admin-portal/stores/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -158,6 +219,11 @@ export interface RootRouteChildren {
   OrdersRoute: typeof OrdersRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SettingsRoute: typeof SettingsRoute
+  AdminPortalProductsRoute: typeof AdminPortalProductsRoute
+  AdminPortalPurchasesRoute: typeof AdminPortalPurchasesRoute
+  AdminPortalIndexRoute: typeof AdminPortalIndexRoute
+  AdminPortalStoresStoreIdRoute: typeof AdminPortalStoresStoreIdRoute
+  AdminPortalStoresIndexRoute: typeof AdminPortalStoresIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -232,6 +298,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin-portal/': {
+      id: '/admin-portal/'
+      path: '/admin-portal'
+      fullPath: '/admin-portal/'
+      preLoaderRoute: typeof AdminPortalIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin-portal/products': {
+      id: '/admin-portal/products'
+      path: '/admin-portal/products'
+      fullPath: '/admin-portal/products'
+      preLoaderRoute: typeof AdminPortalProductsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin-portal/purchases': {
+      id: '/admin-portal/purchases'
+      path: '/admin-portal/purchases'
+      fullPath: '/admin-portal/purchases'
+      preLoaderRoute: typeof AdminPortalPurchasesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin-portal/stores/': {
+      id: '/admin-portal/stores/'
+      path: '/admin-portal/stores'
+      fullPath: '/admin-portal/stores/'
+      preLoaderRoute: typeof AdminPortalStoresIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin-portal/stores/$storeId': {
+      id: '/admin-portal/stores/$storeId'
+      path: '/admin-portal/stores/$storeId'
+      fullPath: '/admin-portal/stores/$storeId'
+      preLoaderRoute: typeof AdminPortalStoresStoreIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -246,6 +347,11 @@ const rootRouteChildren: RootRouteChildren = {
   OrdersRoute: OrdersRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SettingsRoute: SettingsRoute,
+  AdminPortalProductsRoute: AdminPortalProductsRoute,
+  AdminPortalPurchasesRoute: AdminPortalPurchasesRoute,
+  AdminPortalIndexRoute: AdminPortalIndexRoute,
+  AdminPortalStoresStoreIdRoute: AdminPortalStoresStoreIdRoute,
+  AdminPortalStoresIndexRoute: AdminPortalStoresIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

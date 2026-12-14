@@ -97,8 +97,8 @@ Environment variables are loaded from `.env` via **django-environ** (see `.env.e
 | POST | `/api/v1/auth/register/` | public |
 | POST | `/api/v1/auth/token/` | public (email + password → JWT) |
 | POST | `/api/v1/auth/token/refresh/` | public |
-| GET | `/api/v1/auth/me/` | JWT |
-| GET/PATCH | `/api/v1/store/` | JWT (always `request.user.store`) |
+| GET | `/api/v1/auth/me/` | JWT — includes `is_staff` |
+| GET/PATCH | `/api/v1/store/` | JWT (always `request.user.store`); includes payment details (see Payments) |
 | POST | `/api/v1/auth/forgot-password/` | public — emails a reset link |
 | POST | `/api/v1/auth/recover-session/` | public — `{uid, token}` checks the link |
 | POST | `/api/v1/auth/reset-password/` | public — `{uid, token, password}` sets the password |
@@ -107,20 +107,67 @@ Environment variables are loaded from `.env` via **django-environ** (see `.env.e
 
 | Method | Path | Auth |
 |--------|------|------|
-| GET | `/api/v1/products/` | JWT — filters: `category`, `active`, `search`; includes publication `status` |
-| POST | `/api/v1/products/` | JWT — creates a `draft`; `store` set from user, never body |
+| GET | `/api/v1/products/` | JWT — filters: `category`, `active`, `search`; includes `status` and `click_count` |
+| POST | `/api/v1/products/` | JWT — creates a `published` product (live in the app immediately); `store` set from user, never body |
 | GET/PATCH/DELETE | `/api/v1/products/{id}/` | JWT — cross-store ids → 404 |
 | POST | `/api/v1/products/{id}/toggle/` | JWT — flip `active` |
-| POST | `/api/v1/products/{id}/publish/` | JWT — submit draft for admin review (`pending`) |
-| POST | `/api/v1/products/{id}/unpublish/` | JWT — return pending/published product to `draft` |
+| POST | `/api/v1/products/{id}/publish/` | JWT — show a hidden (`draft`) product in the app again |
+| POST | `/api/v1/products/{id}/unpublish/` | JWT — hide a published product from the app (`draft`) |
 | POST | `/api/v1/products/{id}/archive/` | JWT — remove from publication workflow (`archived`) |
-| POST | `/api/v1/products/import/` | JWT — multipart `file` CSV |
+| POST | `/api/v1/products/import/` | JWT — multipart `file` CSV (rows are created `published`) |
+| GET | `/api/v1/analytics/product-clicks/` | JWT — click totals + top 10 products for the vendor's store |
+| GET | `/api/v1/marketplace/products/` | public — customer app browse; optional customer JWT |
+| POST | `/api/v1/marketplace/products/{id}/click/` | public — record a tap; optional customer JWT; 204 |
 
-Publication statuses are `draft`, `pending`, `published`, and `archived`. Admins review
-pending products in Django Admin by changing their status to `published`. The public
-`GET /api/v1/marketplace/products/` endpoint returns only published products that are
-also active and belong to open stores. Existing products are migrated as published so
-they remain visible after the migration; new products and CSV imports start as drafts.
+There is **no review step**. Statuses are `published` (visible in the app), `draft`
+(hidden by the vendor) and `archived`. Uploads and CSV imports are published straight
+away. Migration `catalog.0004` moves every existing `draft`/`pending` product to
+`published`. `GET /api/v1/marketplace/products/` returns published products that are
+also active and belong to open stores. Each product's nested `store` carries
+`payment_details` for checkout.
+
+### Click tracking (mobile app)
+
+Call this when a farmer opens a product. It is fire-and-forget: don't block the UI on it
+and ignore errors. It is throttled to `PRODUCT_CLICK_THROTTLE` (default `120/hour` per
+customer, or per IP when anonymous). Hidden, archived or inactive products return 404
+and are not counted.
+
+```js
+export function trackProductClick(productId, { source = "", token } = {}) {
+  fetch(`${API_BASE}/api/v1/marketplace/products/${productId}/click/`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ source }), // optional: "home", "search", "category"…
+  }).catch(() => {});
+}
+```
+
+## Admin dashboard API (`/api/v1/admin/`)
+
+Read-only, platform-wide data for the SalamaFarm team's admin dashboard (frontend at
+`/admin-portal`). Every endpoint needs a vendor JWT whose user has `is_staff=True`:
+no token → 401, a vendor (non-staff) token → 403. Nothing is scoped to one store and
+nothing writes; changes still go through Django admin (`/admin/`).
+
+| Method | Path | Notes |
+|--------|------|-------|
+| GET | `/api/v1/admin/overview/` | Totals (stores, vendors, customers, products, clicks, in-app orders, paid revenue) + 30-day `daily` series |
+| GET | `/api/v1/admin/stores/` | Paginated. `search` (name/town/county/owner email), `open`, `county`, `ordering` = `newest`/`name`/`clicks`/`orders`/`revenue`/`products` |
+| GET | `/api/v1/admin/stores/{id}/` | One store + `top_products` (by clicks) + `recent_orders` (in-app) |
+| GET | `/api/v1/admin/products/` | Paginated. `search` (product/store name), `store`, `status`, `category`, `ordering` = `clicks`/`newest`/`name`/`price` |
+| GET | `/api/v1/admin/orders/` | Mobile-app orders only. `paid`, `store`, `date_from`/`date_to` (YYYY-MM-DD), `search` (customer, phone, M-Pesa code); adds `summary` totals for the filtered set |
+
+"Purchases" are orders with `channel=in-app`. Revenue counts only orders with `paid_at`
+set (an M-Pesa confirmation). Product counts on the overview and store rows exclude
+archived products. Pages are 25 rows (`page_size` up to 100).
+
+To give someone access, create a staff account: `python manage.py createsuperuser`, or
+tick **Staff status** on their user in Django admin. Staff users without a store are
+sent to `/admin-portal` when they log in.
 
 ## CRM API (`/api/v1/`)
 
@@ -142,6 +189,31 @@ they remain visible after the migration; new products and CSV imports start as d
 | POST | `/api/v1/threads/{id}/mark-read/` | JWT — set `unread=0` |
 
 ## Payments
+
+Each vendor sets their payment details manually in the dashboard (Settings → Payment
+details), stored on `AgrovetStore`: `payment_method` (`till` | `paybill` | `send_money`),
+`till`, `paybill_number`, `paybill_account`, `mpesa_phone`, `payment_account_name`.
+Saving checks that the chosen method has its required fields.
+
+The customer app receives a ready-made `payment_details` object in two places: on each
+marketplace product (`store.payment_details`) and on marketplace order responses
+(`POST/GET /api/v1/marketplace/orders/`):
+
+```json
+{
+  "method": "paybill",
+  "method_label": "M-Pesa Paybill",
+  "account_name": "Pay Agrovet Ltd",
+  "till_number": "",
+  "paybill_number": "522522",
+  "account_number": "PAYAGRO",
+  "phone_number": "",
+  "configured": true
+}
+```
+
+Only the fields for the active method are filled in. When `configured` is `false`, the
+store hasn't set payment details yet, so the app should not offer checkout for it.
 
 M-Pesa confirmation codes are stored on `CustomerOrder.mpesa_code`. Sending a code on
 create, or `PATCH /api/v1/orders/{id}/` with `mpesa_code`, sets `paid_at` and moves an

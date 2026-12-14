@@ -41,3 +41,17 @@ class CustomerJWTAuthentication(JWTAuthentication):
             raise AuthenticationFailed(
                 "Customer not found.", code="customer_not_found"
             ) from exc
+
+
+class OptionalCustomerJWTAuthentication(CustomerJWTAuthentication):
+    """Identify a customer when a valid token is sent; never reject the request.
+
+    For public endpoints (marketplace browse, click tracking) where an expired
+    or foreign token should degrade to anonymous rather than return 401.
+    """
+
+    def authenticate(self, request):
+        try:
+            return super().authenticate(request)
+        except (AuthenticationFailed, InvalidToken):
+            return None

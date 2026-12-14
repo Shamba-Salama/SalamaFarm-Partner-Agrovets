@@ -8,6 +8,9 @@ from .models import Product
 
 
 class ProductSerializer(serializers.ModelSerializer):
+    # Annotated on the vendor queryset; 0 for freshly created instances.
+    click_count = serializers.SerializerMethodField()
+
     class Meta:
         model = Product
         fields = (
@@ -22,10 +25,11 @@ class ProductSerializer(serializers.ModelSerializer):
             "image_emoji",
             "image",
             "active",
+            "click_count",
             "created_at",
             "updated_at",
         )
-        read_only_fields = ("id", "status", "created_at", "updated_at")
+        read_only_fields = ("id", "status", "click_count", "created_at", "updated_at")
         # store is never accepted from the client — set in the viewset
         extra_kwargs = {
             "image": {"required": False, "allow_null": True},
@@ -38,6 +42,9 @@ class ProductSerializer(serializers.ModelSerializer):
                 {"status": "Use the product publication actions to change status."}
             )
         return super().to_internal_value(data)
+
+    def get_click_count(self, obj) -> int:
+        return int(getattr(obj, "click_count", 0) or 0)
 
     def validate_image(self, value):
         if value is None or (isinstance(value, str) and not value.strip()):
@@ -53,6 +60,8 @@ class ProductSerializer(serializers.ModelSerializer):
 class PublicStoreSerializer(serializers.ModelSerializer):
     """Nested store card for the public marketplace — no vendor-private fields."""
 
+    payment_details = serializers.SerializerMethodField()
+
     class Meta:
         model = AgrovetStore
         fields = (
@@ -63,7 +72,15 @@ class PublicStoreSerializer(serializers.ModelSerializer):
             "attendant_phone",
             "latitude",
             "longitude",
+            "payment_details",
         )
+
+    def get_payment_details(self, obj: AgrovetStore) -> dict:
+        return obj.payment_details()
+
+
+class ProductClickSerializer(serializers.Serializer):
+    source = serializers.CharField(max_length=32, required=False, allow_blank=True, default="")
 
 
 class PublicProductSerializer(serializers.ModelSerializer):

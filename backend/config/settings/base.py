@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "payments",
     "customers",
     "visits",
+    "platform_admin",
 ]
 
 MIDDLEWARE = [
@@ -130,6 +131,8 @@ REST_FRAMEWORK = {
         "customer-password-reset": env("CUSTOMER_PASSWORD_RESET_THROTTLE", default="10/hour"),
         "vendor-login": env("VENDOR_LOGIN_THROTTLE", default="20/hour"),
         "vendor-password-reset": env("VENDOR_PASSWORD_RESET_THROTTLE", default="10/hour"),
+        # Per customer (or per IP when anonymous) — caps click-count inflation.
+        "product-click": env("PRODUCT_CLICK_THROTTLE", default="120/hour"),
     },
 }
 

@@ -308,6 +308,8 @@ class MarketplaceOrderReadSerializer(serializers.ModelSerializer):
     payment_status = serializers.SerializerMethodField()
     payment_reference = serializers.SerializerMethodField()
     payment_result_desc = serializers.SerializerMethodField()
+    # Vendor-set M-Pesa details the customer pays to at checkout.
+    payment_details = serializers.SerializerMethodField()
 
     class Meta:
         model = CustomerOrder
@@ -315,6 +317,7 @@ class MarketplaceOrderReadSerializer(serializers.ModelSerializer):
             "id",
             "store_id",
             "store_name",
+            "payment_details",
             "customer",
             "amount",
             "status",
@@ -330,6 +333,9 @@ class MarketplaceOrderReadSerializer(serializers.ModelSerializer):
             "created_at",
         )
         read_only_fields = fields
+
+    def get_payment_details(self, obj) -> dict:
+        return obj.store.payment_details()
 
     def _latest_charge(self, obj):
         from payments.models import MpesaTransaction

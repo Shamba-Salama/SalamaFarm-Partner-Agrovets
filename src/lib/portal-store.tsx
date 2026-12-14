@@ -85,6 +85,8 @@ export type Product = {
   imageUrl?: string | null;
   active: boolean;
   status: ProductPublicationStatus;
+  /** Mobile-app taps (all time). */
+  clicks: number;
 };
 
 export type FollowUpStatus = "Pending" | "Contacted" | "Satisfied";
@@ -243,7 +245,7 @@ type Ctx = {
   publishProduct: (id: string) => Promise<Product>;
   unpublishProduct: (id: string) => Promise<Product>;
   archiveProduct: (id: string) => Promise<Product>;
-  importProductsCsvFile: (file: File) => Promise<{ created: number }>;
+  importProductsCsvFile: (file: File) => Promise<{ created: number; skipped: number }>;
   resetProducts: () => void;
   orders: CustomerOrder[];
   ordersReady: boolean;
@@ -582,7 +584,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     async (file: File) => {
       const result = await importProductsCsv(file);
       await refreshProducts();
-      return { created: result.created };
+      return { created: result.created, skipped: result.skipped_duplicates ?? 0 };
     },
     [refreshProducts],
   );

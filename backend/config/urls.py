@@ -27,6 +27,8 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/upload-url/", include("core.urls")),
     path("api/v1/auth/", include("accounts.urls")),
+    # Staff-only, read-only platform dashboard API (not Django admin).
+    path("api/v1/admin/", include("platform_admin.urls")),
     path("api/v1/customer-auth/", include("customers.urls")),
     path("api/v1/store/", include("stores.urls")),
     path("api/v1/", include("catalog.urls")),

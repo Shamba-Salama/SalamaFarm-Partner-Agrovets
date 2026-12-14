@@ -30,9 +30,18 @@ export type VendorMe = {
   id: number;
   email: string;
   phone: string;
+  /** SalamaFarm staff — may open /admin-portal. */
+  is_staff?: boolean;
   created_at: string;
   store: StoreSummary | null;
 };
+
+/** Staff accounts without a store only use the admin dashboard. */
+export const isAdminOnly = (me: VendorMe | null | undefined) => Boolean(me?.is_staff && !me.store);
+
+/** Where to land after sign-in. */
+export const homePathFor = (me: VendorMe | null | undefined) =>
+  isAdminOnly(me) ? "/admin-portal" : "/";
 
 type TokenPair = { access: string; refresh: string };
 
@@ -175,6 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const me = await api.get<VendorMe>("/auth/me/");
     setVendor(me);
+    if (isAdminOnly(me)) return me;
     try {
       await loadStoreProfile();
     } catch {
@@ -225,6 +235,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setTokens(tokens.access, tokens.refresh);
         const me = await api.get<VendorMe>("/auth/me/");
         setVendor(me);
+        if (isAdminOnly(me)) return me;
         try {
           await loadStoreProfile();
         } catch {
@@ -420,7 +431,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       refreshMe,
     }),
-    [vendor, isBootstrapping, login, register, requestPasswordReset, completePasswordReset, logout, refreshMe],
+    [
+      vendor,
+      isBootstrapping,
+      login,
+      register,
+      requestPasswordReset,
+      completePasswordReset,
+      logout,
+      refreshMe,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

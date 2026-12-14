@@ -10,7 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/ui/password-input";
 import { formatApiError } from "@/lib/format-api-error";
-import { useAuth } from "@/lib/auth-context";
+import { homePathFor, useAuth } from "@/lib/auth-context";
+import { normalizeKenyaPhone } from "@/lib/kenya-locations";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/login")({
@@ -27,7 +28,7 @@ export const Route = createFileRoute("/login")({
 });
 
 function LoginPage() {
-  const { login, isAuthenticated, isBootstrapping } = useAuth();
+  const { login, isAuthenticated, isBootstrapping, vendor } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,19 +36,25 @@ function LoginPage() {
 
   useEffect(() => {
     if (!isBootstrapping && isAuthenticated) {
-      void navigate({ to: "/" });
+      void navigate({ to: homePathFor(vendor) });
     }
-  }, [isAuthenticated, isBootstrapping, navigate]);
+  }, [isAuthenticated, isBootstrapping, navigate, vendor]);
 
-  const valid = email.includes("@") && password.length >= 8;
+  const identifier = email.trim();
+  const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier);
+  const isPhone = !identifier.includes("@") && normalizeKenyaPhone(identifier) !== null;
+  const valid = (isEmail || isPhone) && password.length >= 8;
 
   const onSubmit = async () => {
     if (!valid || submitting) return;
     setSubmitting(true);
     try {
-      await login(email.trim(), password);
+      const me = await login(
+        isPhone ? (normalizeKenyaPhone(identifier) ?? identifier) : identifier,
+        password,
+      );
       toast.success("Welcome back!");
-      void navigate({ to: "/" });
+      void navigate({ to: homePathFor(me) });
     } catch (err) {
       toast.error(formatApiError(err, "Could not sign in."));
     } finally {
@@ -63,23 +70,29 @@ function LoginPage() {
     <AuthShell variant="centered">
       <AuthCard
         title="Sign in"
-        description="Use the email and password for your agrovet account."
+        description="Use the email or phone number and password for your agrovet account."
         badge={{ icon: LogIn, label: "Partner sign in" }}
       >
         <div className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="login-email" className={authLabelClass}>
-              Email
+              Email or phone number
             </Label>
             <Input
               id="login-email"
-              type="email"
-              autoComplete="email"
+              type="text"
+              inputMode="email"
+              autoComplete="username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@agrovet.co.ke"
+              placeholder="you@agrovet.co.ke or 0712345678"
               className={authFieldClass}
             />
+            {identifier.length > 0 && !isEmail && !isPhone && (
+              <p className="text-xs text-destructive">
+                Enter a valid email address or Kenyan phone number (e.g. 0712345678).
+              </p>
+            )}
           </div>
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
@@ -116,7 +129,10 @@ function LoginPage() {
 
           <p className="text-center text-xs leading-relaxed text-muted-foreground">
             No account yet?{" "}
-            <Link to="/onboarding" className="font-semibold text-primary underline-offset-4 hover:underline">
+            <Link
+              to="/onboarding"
+              className="font-semibold text-primary underline-offset-4 hover:underline"
+            >
               Register your agrovet
             </Link>
           </p>

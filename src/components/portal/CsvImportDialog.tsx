@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Download, FileSpreadsheet, UploadCloud } from "lucide-react";
+import { useMemo, useState } from "react";
+import { AlertTriangle, Download, FileSpreadsheet, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,13 @@ const TEMPLATE = [
   "Sukari F1 Tomato Seeds 10g,Seeds,2400,17,10g sachet,2027-01-18",
 ].join("\n");
 
+/** Must match backend catalog.csv_import.product_name_key. */
+export function productNameKey(name: string): string {
+  return name.trim().split(/\s+/).join(" ").toLowerCase();
+}
+
+type DuplicateReason = "file" | "inventory";
+
 /** Client-side CSV parse for the PREVIEW TABLE ONLY — server is authoritative on confirm. */
 function parseCsvPreview(text: string): Product[] {
   const lines = text.trim().split(/\r?\n/).filter(Boolean);
@@ -61,7 +68,8 @@ function parseCsvPreview(text: string): Product[] {
       expiry: expiryRaw || null,
       image: "📦",
       active: true,
-      status: "draft",
+      status: "published",
+      clicks: 0,
     } satisfies Product;
   });
 }
@@ -73,12 +81,30 @@ export function CsvImportDialog({
   open: boolean;
   onOpenChange: (v: boolean) => void;
 }) {
-  const { importProductsCsvFile } = usePortal();
+  const { importProductsCsvFile, products } = usePortal();
   const [rows, setRows] = useState<Product[]>([]);
   const [fileName, setFileName] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const [importing, setImporting] = useState(false);
+
+  /** Rows the server will skip: repeats within the file, or names already in inventory. */
+  const duplicates = useMemo(() => {
+    const existing = new Set(
+      products.filter((p) => p.status !== "archived").map((p) => productNameKey(p.name)),
+    );
+    const seen = new Set<string>();
+    const result = new Map<string, DuplicateReason>();
+    for (const r of rows) {
+      const key = productNameKey(r.name);
+      if (existing.has(key)) result.set(r.id, "inventory");
+      else if (seen.has(key)) result.set(r.id, "file");
+      seen.add(key);
+    }
+    return result;
+  }, [rows, products]);
+
+  const newCount = rows.length - duplicates.size;
 
   const readFile = (f: File) => {
     setFile(f);
@@ -104,8 +130,12 @@ export function CsvImportDialog({
     if (!file || importing) return;
     setImporting(true);
     try {
-      const { created } = await importProductsCsvFile(file);
-      toast.success(`${created} products added to inventory`);
+      const { created, skipped } = await importProductsCsvFile(file);
+      toast.success(
+        skipped > 0
+          ? `${created} products added to inventory — ${skipped} duplicate${skipped === 1 ? "" : "s"} skipped`
+          : `${created} products added to inventory`,
+      );
       close();
     } catch (err) {
       const detail = err instanceof ApiError ? formatApiError(err) : "Import failed.";
@@ -178,7 +208,23 @@ export function CsvImportDialog({
               <FileSpreadsheet className="h-4 w-4 text-primary" />
               <span className="min-w-0 truncate font-medium">{fileName}</span>
               <Badge variant="secondary">{rows.length} products parsed (preview)</Badge>
+              {duplicates.size > 0 && (
+                <Badge className="border-transparent bg-warning text-warning-foreground">
+                  {duplicates.size} duplicate{duplicates.size === 1 ? "" : "s"}
+                </Badge>
+              )}
             </div>
+            {duplicates.size > 0 && (
+              <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                <span>
+                  {duplicates.size} highlighted row{duplicates.size === 1 ? " is a" : "s are"}{" "}
+                  duplicate{duplicates.size === 1 ? "" : "s"} (repeated in this file or already in
+                  your inventory) and will be skipped. {newCount} new product
+                  {newCount === 1 ? "" : "s"} will be added.
+                </span>
+              </div>
+            )}
             <div className="max-h-64 overflow-auto rounded-lg border border-border">
               <Table>
                 <TableHeader>
@@ -191,19 +237,35 @@ export function CsvImportDialog({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {rows.map((r) => (
-                    <TableRow key={r.id}>
-                      <TableCell className="min-w-[160px] font-medium">{r.name}</TableCell>
-                      <TableCell>{r.category}</TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatKES(r.price)}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">{r.stock}</TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {r.expiry || "No expiry date"}
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {rows.map((r) => {
+                    const dup = duplicates.get(r.id);
+                    return (
+                      <TableRow
+                        key={r.id}
+                        className={cn(
+                          dup && "bg-warning/15 text-muted-foreground hover:bg-warning/20",
+                        )}
+                      >
+                        <TableCell className="min-w-[160px] font-medium">
+                          <span className={cn(dup && "line-through")}>{r.name}</span>
+                          {dup && (
+                            <span className="mt-0.5 block text-[11px] font-normal text-warning">
+                              {dup === "inventory" ? "Already in inventory" : "Duplicate in file"} —
+                              will be skipped
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell>{r.category}</TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatKES(r.price)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">{r.stock}</TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          {r.expiry || "No expiry date"}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>
@@ -216,10 +278,16 @@ export function CsvImportDialog({
           </Button>
           <Button
             className="flex-1"
-            disabled={!file || !rows.length || importing}
+            disabled={!file || newCount === 0 || importing}
             onClick={() => void onConfirm()}
           >
-            {importing ? "Importing…" : "Confirm & Add Inventory"}
+            {importing
+              ? "Importing…"
+              : rows.length > 0 && newCount === 0
+                ? "All rows are duplicates"
+                : duplicates.size > 0
+                  ? `Add ${newCount} new product${newCount === 1 ? "" : "s"}`
+                  : "Confirm & Add Inventory"}
           </Button>
         </DialogFooter>
       </DialogContent>
