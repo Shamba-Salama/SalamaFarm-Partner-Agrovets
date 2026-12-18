@@ -21,6 +21,11 @@ REQUIRED_HEADERS = {
 VALID_CATEGORIES = {c.value for c in Product.Category}
 
 
+def product_name_key(name: str) -> str:
+    """Case/whitespace-insensitive key used to detect duplicate products."""
+    return " ".join((name or "").split()).casefold()
+
+
 def _parse_expiry(raw: str) -> date | None:
     raw = (raw or "").strip()
     if not raw:

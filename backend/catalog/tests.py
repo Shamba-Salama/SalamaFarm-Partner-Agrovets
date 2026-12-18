@@ -1,3 +1,4 @@
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase
 from django.urls import reverse
 from django.test import SimpleTestCase
@@ -7,6 +8,7 @@ from accounts.models import VendorUser
 from catalog.gallery import match_gallery_item, resolve_gallery_item
 from stores.models import AgrovetStore
 
+from .models import Product, ProductClick
 from .models import Product
 from .gallery import match_gallery_item, resolve_gallery_item
 
@@ -28,7 +30,7 @@ class ProductPublicationTests(APITestCase):
         )
         self.client.force_authenticate(user=self.vendor)
 
-    def make_product(self, *, name, status=Product.Status.DRAFT, active=True):
+    def make_product(self, *, name, status=Product.Status.PUBLISHED, active=True):
         return Product.objects.create(
             store=self.store,
             name=name,
@@ -39,16 +41,27 @@ class ProductPublicationTests(APITestCase):
             active=active,
         )
 
-    def test_new_products_default_to_draft_and_vendor_api_exposes_status(self):
-        product = self.make_product(name="New seeds")
+    def test_uploaded_product_is_published_and_visible_without_review(self):
+        response = self.client.post(
+            reverse("product-list"),
+            {"name": "New seeds", "category": "Seeds", "price": "250.00", "stock": 3},
+            format="json",
+        )
 
-        response = self.client.get(reverse("product-list"))
-
-        self.assertEqual(product.status, Product.Status.DRAFT)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data[0]["status"], Product.Status.DRAFT)
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["status"], Product.Status.PUBLISHED)
+        self.client.force_authenticate(user=None)
+        marketplace = self.client.get(reverse("marketplace-product-list"))
+        self.assertEqual(
+            [row["id"] for row in marketplace.data["results"]],
+            [response.data["id"]],
+        )
 
     def test_marketplace_only_returns_published_active_products_from_open_stores(self):
+        published = self.make_product(name="Published")
+        self.make_product(name="Hidden", status=Product.Status.DRAFT)
+        self.make_product(name="Archived", status=Product.Status.ARCHIVED)
+        self.make_product(name="Inactive published", active=False)
         published = self.make_product(
             name="Published",
             status=Product.Status.PUBLISHED,
@@ -84,7 +97,6 @@ class ProductPublicationTests(APITestCase):
             category=Product.Category.SEEDS,
             price="100.00",
             stock=5,
-            status=Product.Status.PUBLISHED,
         )
 
         response = self.client.get(reverse("marketplace-product-list"))
@@ -95,22 +107,23 @@ class ProductPublicationTests(APITestCase):
             [published.id],
         )
 
-    def test_vendor_publish_submits_product_for_admin_review(self):
-        product = self.make_product(name="Review me")
+    def test_publish_makes_hidden_product_visible_immediately(self):
+        product = self.make_product(name="Show me", status=Product.Status.DRAFT)
 
         response = self.client.post(
             reverse("product-publish", args=[product.id])
         )
 
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], Product.Status.PUBLISHED)
         self.assertEqual(response.data["status"], Product.Status.PENDING)
 
         product.refresh_from_db()
 
         self.assertEqual(product.status, Product.Status.PENDING)
 
-    def test_vendor_cannot_bypass_admin_review_with_product_update(self):
-        product = self.make_product(name="No direct publish")
+    def test_status_cannot_be_set_through_product_update(self):
+        product = self.make_product(name="No direct status", status=Product.Status.DRAFT)
 
         response = self.client.patch(
             reverse("product-detail", args=[product.id]),
@@ -125,6 +138,8 @@ class ProductPublicationTests(APITestCase):
 
         self.assertEqual(product.status, Product.Status.DRAFT)
 
+    def test_unpublish_hides_product(self):
+        product = self.make_product(name="Hide me")
     def test_unpublish_moves_pending_product_back_to_draft(self):
         product = self.make_product(
             name="Withdraw me",
@@ -155,6 +170,127 @@ class ProductPublicationTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["status"], Product.Status.ARCHIVED)
         self.assertEqual(marketplace.data["results"], [])
+
+    def test_marketplace_exposes_store_payment_details(self):
+        self.make_product(name="Pay me")
+        self.client.force_authenticate(user=None)
+
+        response = self.client.get(reverse("marketplace-product-list"))
+
+        details = response.data["results"][0]["store"]["payment_details"]
+        self.assertEqual(details["method"], "till")
+        self.assertEqual(details["till_number"], "123456")
+        self.assertTrue(details["configured"])
+
+    def test_marketplace_ignores_invalid_bearer_token(self):
+        self.make_product(name="Public")
+        self.client.force_authenticate(user=None)
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer not-a-real-token")
+
+        response = self.client.get(reverse("marketplace-product-list"))
+
+        self.assertEqual(response.status_code, 200)
+
+
+class ProductClickTrackingTests(APITestCase):
+    def setUp(self):
+        self.vendor = VendorUser.objects.create_user(
+            email="clicks@example.com",
+            password="test-password",
+        )
+        self.store = AgrovetStore.objects.create(
+            owner=self.vendor,
+            name="Click Agrovet",
+            town="Nairobi",
+            county="Nairobi",
+            till="123456",
+            attendant_phone="+254700000000",
+        )
+        self.product = Product.objects.create(
+            store=self.store,
+            name="Clicked seeds",
+            category=Product.Category.SEEDS,
+            price="100.00",
+            stock=5,
+        )
+
+    def test_anonymous_click_is_recorded_and_shown_to_vendor(self):
+        url = reverse("marketplace-product-click", args=[self.product.id])
+        self.assertEqual(self.client.post(url, {"source": "home"}, format="json").status_code, 204)
+        self.assertEqual(self.client.post(url).status_code, 204)
+
+        self.assertEqual(ProductClick.objects.filter(product=self.product).count(), 2)
+
+        self.client.force_authenticate(user=self.vendor)
+        products = self.client.get(reverse("product-list"))
+        self.assertEqual(products.data[0]["click_count"], 2)
+
+        stats = self.client.get(reverse("product-clicks"))
+        self.assertEqual(stats.status_code, 200)
+        self.assertEqual(stats.data["total_clicks"], 2)
+        self.assertEqual(stats.data["clicks_last_7_days"], 2)
+        self.assertEqual(stats.data["top_products"][0]["product_id"], self.product.id)
+
+    def test_click_on_hidden_product_is_not_counted(self):
+        self.product.status = Product.Status.DRAFT
+        self.product.save()
+
+        response = self.client.post(reverse("marketplace-product-click", args=[self.product.id]))
+
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(ProductClick.objects.exists())
+
+    def test_vendor_only_sees_own_store_clicks(self):
+        other = VendorUser.objects.create_user(email="other@example.com", password="x-password")
+        AgrovetStore.objects.create(
+            owner=other, name="Other", town="Thika", county="Kiambu", attendant_phone="+254722222222"
+        )
+        self.client.post(reverse("marketplace-product-click", args=[self.product.id]))
+
+        self.client.force_authenticate(user=other)
+        stats = self.client.get(reverse("product-clicks"))
+
+        self.assertEqual(stats.data["total_clicks"], 0)
+        self.assertEqual(stats.data["top_products"], [])
+
+
+class ProductCsvImportDuplicateTests(APITestCase):
+    def setUp(self):
+        self.vendor = VendorUser.objects.create_user(
+            email="csv@example.com",
+            password="test-password",
+        )
+        self.store = AgrovetStore.objects.create(
+            owner=self.vendor,
+            name="CSV Agrovet",
+            town="Nairobi",
+            county="Nairobi",
+            till="123456",
+            attendant_phone="+254700000000",
+            open=True,
+        )
+        self.client.force_authenticate(user=self.vendor)
+
+    def test_import_skips_duplicates_in_file_and_inventory(self):
+        Product.objects.create(store=self.store, name="DAP Fertilizer", price=3500, stock=50)
+        csv_text = "\n".join(
+            [
+                "product_name,category,price_kes,stock_quantity,unit_description,expiry_date",
+                "dap fertilizer,Fertilizer,3500,50,50kg,2028-05-15",
+                "CAN Fertilizer,Fertilizer,2800,100,50kg,2027-11-20",
+                "CAN  Fertilizer,Fertilizer,2800,100,50kg,2027-11-20",
+                "Dairy Meal,Fertilizer,2200,60,70kg,2027-06-15",
+            ]
+        )
+        upload = SimpleUploadedFile("products.csv", csv_text.encode(), content_type="text/csv")
+        res = self.client.post("/api/v1/products/import/", {"file": upload}, format="multipart")
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual(res.data["created"], 2)
+        self.assertEqual(res.data["skipped_duplicates"], 2)
+        names = sorted(Product.objects.filter(store=self.store).values_list("name", flat=True))
+        self.assertEqual(names, ["CAN Fertilizer", "DAP Fertilizer", "Dairy Meal"])
+
+
 class GalleryMatchTests(SimpleTestCase):
 
     def test_matches_ridomil_variant_names(self):

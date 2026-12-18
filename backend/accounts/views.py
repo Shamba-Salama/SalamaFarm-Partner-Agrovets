@@ -14,6 +14,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from .models import VendorUser
 from .serializers import (
+    EmailOrPhoneTokenObtainPairSerializer,
     ForgotPasswordSerializer,
     RegisterSerializer,
     ResetPasswordSerializer,
@@ -51,8 +52,9 @@ class MeView(generics.RetrieveAPIView):
 
 
 class EmailTokenObtainPairView(TokenObtainPairView):
-    """POST /auth/token/ — JWT pair via email + password (USERNAME_FIELD)."""
+    """POST /auth/token/ — JWT pair via email or phone number + password."""
 
+    serializer_class = EmailOrPhoneTokenObtainPairSerializer
     permission_classes = [permissions.AllowAny]
     throttle_classes = [VendorLoginThrottle]
 

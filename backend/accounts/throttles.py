@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from rest_framework.throttling import SimpleRateThrottle
 
+from stores.kenya import normalize_kenya_phone
+
 
 class VendorLoginThrottle(SimpleRateThrottle):
     """Limit password guesses per email, falling back to IP when email is absent."""
@@ -15,6 +17,9 @@ class VendorLoginThrottle(SimpleRateThrottle):
         data = getattr(request, "data", None)
         if isinstance(data, dict):
             email = str(data.get("email") or "").strip().lower()
+            if email and "@" not in email:
+                # Phone login: same number in any format shares one bucket.
+                email = normalize_kenya_phone(email) or "".join(email.split())
         ident = email or self.get_ident(request)
         if not ident:
             return None

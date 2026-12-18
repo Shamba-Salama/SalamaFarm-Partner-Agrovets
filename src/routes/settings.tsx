@@ -7,9 +7,20 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ApiError } from "@/lib/api-client";
 import { formatApiError } from "@/lib/format-api-error";
 import { usePortal } from "@/lib/portal-store";
+import { PAYMENT_METHOD_LABELS, type PaymentMethod } from "@/lib/store-api";
+
+const DIGITS = /^\d{5,10}$/;
+const KE_PHONE = /^(?:\+?254|0)(?:7|1)\d{8}$/;
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -17,7 +28,8 @@ export const Route = createFileRoute("/settings")({
       { title: "Store Settings | SalamaFarm Partner Portal" },
       {
         name: "description",
-        content: "Update your agrovet store name, location, till number, and attendant phone.",
+        content:
+          "Update your agrovet store profile and the M-Pesa payment details customers see at checkout.",
       },
     ],
   }),
@@ -28,7 +40,7 @@ function SettingsPage() {
   const { profile, updateStore } = usePortal();
   const [submitting, setSubmitting] = useState(false);
   const [locating, setLocating] = useState(false);
-  const [form, setForm] = useState({
+  const formFromProfile = () => ({
     name: profile.name,
     town: profile.town,
     county: profile.county,
@@ -36,27 +48,18 @@ function SettingsPage() {
     attendantPhone: profile.attendantPhone,
     latitude: profile.latitude != null ? String(profile.latitude) : "",
     longitude: profile.longitude != null ? String(profile.longitude) : "",
+    paymentMethod: profile.paymentMethod,
+    paybillNumber: profile.paybillNumber,
+    paybillAccount: profile.paybillAccount,
+    mpesaPhone: profile.mpesaPhone,
+    paymentAccountName: profile.paymentAccountName,
   });
+  const [form, setForm] = useState(formFromProfile);
 
   useEffect(() => {
-    setForm({
-      name: profile.name,
-      town: profile.town,
-      county: profile.county,
-      till: profile.till,
-      attendantPhone: profile.attendantPhone,
-      latitude: profile.latitude != null ? String(profile.latitude) : "",
-      longitude: profile.longitude != null ? String(profile.longitude) : "",
-    });
-  }, [
-    profile.name,
-    profile.town,
-    profile.county,
-    profile.till,
-    profile.attendantPhone,
-    profile.latitude,
-    profile.longitude,
-  ]);
+    setForm(formFromProfile());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile]);
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -72,11 +75,25 @@ function SettingsPage() {
   const latParsed = parseCoord(form.latitude);
   const lngParsed = parseCoord(form.longitude);
 
+  const paymentError = (() => {
+    const till = form.till.trim();
+    const paybill = form.paybillNumber.trim();
+    const phone = form.mpesaPhone.replace(/[\s-]/g, "");
+    if (till && !DIGITS.test(till)) return "Till number must be 5–10 digits.";
+    if (paybill && !DIGITS.test(paybill)) return "Paybill number must be 5–10 digits.";
+    if (phone && !KE_PHONE.test(phone)) return "Enter a valid Kenyan M-Pesa number.";
+    if (form.paymentMethod === "till" && !till) return "Enter your till number.";
+    if (form.paymentMethod === "paybill" && (!paybill || !form.paybillAccount.trim()))
+      return "Enter both the paybill number and the account number.";
+    if (form.paymentMethod === "send_money" && !phone) return "Enter the M-Pesa phone number.";
+    return null;
+  })();
+
   const valid =
     form.name.trim().length > 1 &&
     form.town.trim().length > 1 &&
     form.county.trim().length > 1 &&
-    form.till.trim().length > 3 &&
+    paymentError === null &&
     form.attendantPhone.trim().length > 8 &&
     latParsed !== "invalid" &&
     lngParsed !== "invalid" &&
@@ -119,6 +136,11 @@ function SettingsPage() {
         county: form.county.trim(),
         till: form.till.trim(),
         attendantPhone: form.attendantPhone.trim(),
+        paymentMethod: form.paymentMethod,
+        paybillNumber: form.paybillNumber.trim(),
+        paybillAccount: form.paybillAccount.trim(),
+        mpesaPhone: form.mpesaPhone.replace(/[\s-]/g, ""),
+        paymentAccountName: form.paymentAccountName.trim(),
         latitude: latParsed,
         longitude: lngParsed,
       });
@@ -143,13 +165,96 @@ function SettingsPage() {
               <Field label="Town / location" value={form.town} onChange={set("town")} />
               <Field label="County" value={form.county} onChange={set("county")} />
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="M-Pesa Till / Paybill" value={form.till} onChange={set("till")} />
+            <Field
+              label="Attendant phone"
+              value={form.attendantPhone}
+              onChange={set("attendantPhone")}
+            />
+
+            <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3">
+              <div>
+                <p className="text-sm font-medium text-foreground">Payment details</p>
+                <p className="text-xs text-muted-foreground">
+                  Customers see these at checkout in the SalamaFarm mobile app and pay you directly.
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Payment method</Label>
+                <Select
+                  value={form.paymentMethod}
+                  onValueChange={(v) =>
+                    setForm((f) => ({ ...f, paymentMethod: v as PaymentMethod }))
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((m) => (
+                      <SelectItem key={m} value={m}>
+                        {PAYMENT_METHOD_LABELS[m]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {form.paymentMethod === "till" && (
+                <Field
+                  label="Till number"
+                  value={form.till}
+                  onChange={set("till")}
+                  placeholder="e.g. 5123456"
+                  inputMode="numeric"
+                />
+              )}
+              {form.paymentMethod === "paybill" && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    label="Paybill (business) number"
+                    value={form.paybillNumber}
+                    onChange={set("paybillNumber")}
+                    placeholder="e.g. 522522"
+                    inputMode="numeric"
+                  />
+                  <Field
+                    label="Account number"
+                    value={form.paybillAccount}
+                    onChange={set("paybillAccount")}
+                    placeholder="e.g. your bank account no."
+                  />
+                </div>
+              )}
+              {form.paymentMethod === "send_money" && (
+                <Field
+                  label="M-Pesa phone number"
+                  value={form.mpesaPhone}
+                  onChange={set("mpesaPhone")}
+                  placeholder="07XX XXX XXX"
+                  inputMode="tel"
+                />
+              )}
               <Field
-                label="Attendant phone"
-                value={form.attendantPhone}
-                onChange={set("attendantPhone")}
+                label="Name shown on M-Pesa (optional)"
+                value={form.paymentAccountName}
+                onChange={set("paymentAccountName")}
+                placeholder={form.name || "Defaults to your store name"}
               />
+              {paymentError ? (
+                <p className="text-xs text-destructive">{paymentError}</p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Customers will see:{" "}
+                  <span className="font-medium text-foreground">
+                    {PAYMENT_METHOD_LABELS[form.paymentMethod]} ·{" "}
+                    {form.paymentMethod === "till"
+                      ? `Till ${form.till.trim()}`
+                      : form.paymentMethod === "paybill"
+                        ? `Paybill ${form.paybillNumber.trim()}, Acc ${form.paybillAccount.trim()}`
+                        : form.mpesaPhone.trim()}{" "}
+                    · {form.paymentAccountName.trim() || form.name.trim()}
+                  </span>
+                </p>
+              )}
             </div>
 
             <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3">

@@ -1,6 +1,7 @@
 import { api } from "@/lib/api-client";
 
-export type ProductPublicationStatus = "draft" | "pending" | "published" | "archived";
+/** "draft" = hidden from the mobile app by the vendor. There is no review step. */
+export type ProductPublicationStatus = "draft" | "published" | "archived";
 
 /** Response shape from catalog product endpoints. */
 export type ApiProduct = {
@@ -18,6 +19,8 @@ export type ApiProduct = {
   /** Public HTTPS URL of the product image (R2), or null if none. */
   image: string | null;
   active: boolean;
+  /** Taps on this product in the customer mobile app (all time). */
+  click_count?: number;
   created_at: string;
   updated_at: string;
 };
@@ -44,6 +47,8 @@ export type ProductWriteBody = {
 
 export type CsvImportResult = {
   created: number;
+  skipped_duplicates?: number;
+  skipped_names?: string[];
   products: ApiProduct[];
 };
 
@@ -60,6 +65,7 @@ export function apiProductToProduct(p: ApiProduct) {
     image: p.image_emoji || "📦",
     imageUrl: p.image ?? null,
     active: Boolean(p.active),
+    clicks: Number(p.click_count ?? 0) || 0,
   };
 }
 

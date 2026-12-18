@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Product
+from .models import Product, ProductClick
 
 
 @admin.register(Product)
@@ -22,3 +22,12 @@ class ProductAdmin(admin.ModelAdmin):
     raw_id_fields = ("store",)
     list_select_related = ("store",)
     list_editable = ("status", "active")
+
+
+@admin.register(ProductClick)
+class ProductClickAdmin(admin.ModelAdmin):
+    list_display = ("product", "store", "account", "source", "created_at")
+    list_filter = ("store",)
+    raw_id_fields = ("product", "store", "account")
+    list_select_related = ("product", "store")
+    date_hierarchy = "created_at"

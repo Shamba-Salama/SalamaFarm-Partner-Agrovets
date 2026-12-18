@@ -3,6 +3,7 @@
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 from rest_framework import serializers
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from stores.kenya import normalize_kenya_phone, resolve_kenya_county
 from stores.models import AgrovetStore
@@ -30,7 +31,8 @@ class VendorMeSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = VendorUser
-        fields = ("id", "email", "phone", "created_at", "store")
+        # is_staff lets the frontend route SalamaFarm staff to the admin dashboard.
+        fields = ("id", "email", "phone", "is_staff", "created_at", "store")
         read_only_fields = fields
 
 
@@ -80,6 +82,8 @@ class RegisterSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 "Enter a valid Kenyan mobile number (e.g. 0712345678)."
             )
+        if VendorUser.objects.filter(phone=normalized).exists():
+            raise serializers.ValidationError("A vendor with this phone number already exists.")
         return normalized
 
     def create(self, validated_data: dict) -> VendorUser:
@@ -118,3 +122,27 @@ class ResetPasswordSerializer(serializers.Serializer):
     def validate_password(self, value: str) -> str:
         validate_password(value)
         return value
+
+
+class EmailOrPhoneTokenObtainPairSerializer(TokenObtainPairSerializer):
+    """
+    JWT login that accepts either the account email or its phone number in
+    the ``email`` field. A phone number is resolved to the account's email
+    before the normal password check runs.
+    """
+
+    def validate(self, attrs):
+        identifier = str(attrs.get(self.username_field) or "").strip()
+        if identifier and "@" not in identifier:
+            phone = normalize_kenya_phone(identifier)
+            user = None
+            if phone:
+                matches = list(VendorUser.objects.filter(phone=phone)[:2])
+                # Ambiguous (legacy duplicate) phones fall through to a normal failed login.
+                if len(matches) == 1:
+                    user = matches[0]
+            attrs[self.username_field] = user.email if user else identifier
+        elif identifier:
+            match = VendorUser.objects.filter(email__iexact=identifier).only("email").first()
+            attrs[self.username_field] = match.email if match else identifier
+        return super().validate(attrs)

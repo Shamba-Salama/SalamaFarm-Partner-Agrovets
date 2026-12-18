@@ -89,3 +89,49 @@ export function prepareWeeklySalesChartRows(rows: WeeklySalesRow[]): WeeklySales
     week: multiYear ? `Wk ${r.isoWeek} · ${r.year}` : `Wk ${r.isoWeek}`,
   }));
 }
+
+/** Raw payload from GET /analytics/product-clicks/. */
+export type ApiProductClicks = {
+  total_clicks: number;
+  clicks_today: number;
+  clicks_last_7_days: number;
+  top_products: {
+    product_id: number;
+    name: string;
+    image_emoji: string;
+    image: string | null;
+    clicks_total: number;
+    clicks_last_7_days: number;
+  }[];
+};
+
+export type ProductClickStats = {
+  total: number;
+  today: number;
+  last7Days: number;
+  topProducts: {
+    id: string;
+    name: string;
+    emoji: string;
+    imageUrl: string | null;
+    total: number;
+    last7Days: number;
+  }[];
+};
+
+export async function fetchProductClicks(): Promise<ProductClickStats> {
+  const raw = await api.get<ApiProductClicks>("/analytics/product-clicks/");
+  return {
+    total: Number(raw.total_clicks) || 0,
+    today: Number(raw.clicks_today) || 0,
+    last7Days: Number(raw.clicks_last_7_days) || 0,
+    topProducts: (raw.top_products ?? []).map((p) => ({
+      id: String(p.product_id),
+      name: p.name,
+      emoji: p.image_emoji || "📦",
+      imageUrl: p.image ?? null,
+      total: Number(p.clicks_total) || 0,
+      last7Days: Number(p.clicks_last_7_days) || 0,
+    })),
+  };
+}
