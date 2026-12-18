@@ -24,17 +24,33 @@ def api_root(_request):
 urlpatterns = [
     path("", root, name="root"),
     path("api/v1/", api_root, name="api-v1-root"),
+
+    # Admin
     path("admin/", admin.site.urls),
     path("api/upload-url/", include("core.urls")),
     path("api/v1/auth/", include("accounts.urls")),
     # Staff-only, read-only platform dashboard API (not Django admin).
     path("api/v1/admin/", include("platform_admin.urls")),
     path("api/v1/customer-auth/", include("customers.urls")),
+
+    # Store and catalog
     path("api/v1/store/", include("stores.urls")),
     path("api/v1/", include("catalog.urls")),
+
+    # CRM
     path("api/v1/", include("crm.urls")),
-    path("api/v1/marketplace/", include("messaging.marketplace_urls")),
-    path("api/v1/marketplace/", include("visits.marketplace_urls")),
+
+    # Marketplace
+    path(
+        "api/v1/marketplace/",
+        include("messaging.marketplace_urls"),
+    ),
+    path(
+        "api/v1/marketplace/",
+        include("visits.marketplace_urls"),
+    ),
+
+    # Messaging
     path("api/v1/", include("messaging.urls")),
     path(
         "api/v1/analytics/app-visits/",
@@ -47,5 +63,9 @@ urlpatterns = [
     path("ready/", ready, name="ready"),
 ]
 
+
 if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    urlpatterns += static(
+        settings.MEDIA_URL,
+        document_root=settings.MEDIA_ROOT,
+    )

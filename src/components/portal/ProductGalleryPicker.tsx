@@ -19,7 +19,6 @@ export function ProductGalleryPicker({
 }: {
   onPick: (item: GalleryItem) => void;
   pickingId: string | null;
-  /** When true (e.g. saving product), gallery cannot be toggled or used. */
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -52,17 +51,28 @@ export function ProductGalleryPicker({
             disabled={disabled}
           />
           <div className="flex flex-wrap gap-1.5">
-            <FilterChip active={category === "all"} onClick={() => setCategory("all")} disabled={disabled}>
+            <FilterChip
+              active={category === "all"}
+              onClick={() => setCategory("all")}
+              disabled={disabled}
+            >
               All
             </FilterChip>
             {CATEGORIES.map((c) => (
-              <FilterChip key={c} active={category === c} onClick={() => setCategory(c)} disabled={disabled}>
+              <FilterChip
+                key={c}
+                active={category === c}
+                onClick={() => setCategory(c)}
+                disabled={disabled}
+              >
                 {c}
               </FilterChip>
             ))}
           </div>
           {items.length === 0 ? (
-            <p className="py-6 text-center text-xs text-muted-foreground">No gallery photos match.</p>
+            <p className="py-6 text-center text-xs text-muted-foreground">
+              No gallery photos match.
+            </p>
           ) : (
             <div className="grid max-h-72 grid-cols-3 gap-2 overflow-y-auto pr-0.5">
               {items.map((item) => {
@@ -79,11 +89,7 @@ export function ProductGalleryPicker({
                     )}
                     title={item.name}
                   >
-                    <img
-                      src={galleryImageSrc(item)}
-                      alt=""
-                      className="h-16 w-full object-cover"
-                    />
+                    <img src={galleryImageSrc(item)} alt="" className="h-16 w-full object-cover" />
                     <span className="block truncate px-1.5 py-1 text-[10px] font-medium leading-tight">
                       {busy ? "Applying…" : item.name}
                     </span>

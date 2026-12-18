@@ -2,7 +2,7 @@
 
 All notable changes to **SalamaFarm Partner Agrovets** are documented here.
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).  
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Version **1.0.0** is the first consolidated release of the Django-backed vendor portal with production-oriented deploy paths.
 
 ---
@@ -24,9 +24,9 @@ Version **1.0.0** is the first consolidated release of the Django-backed vendor 
 
 ### What this release is
 
-A single vendor portal that talks **only to the Django REST API**: real registration, JWT login, inventory, store profile, orders, messaging, analytics, and Paystack flows. Product photos use **direct upload to Cloudflare R2**; the public URL is saved on each product in Postgres.
+A single vendor portal that talks **only to the Django REST API**: real registration, JWT login, inventory, store profile, orders, messaging, analytics, and M-Pesa payment tracking. Product photos use **direct upload to Cloudflare R2**; the public URL is saved on each product in Postgres.
 
-**Typical local stack:** frontend on Vite (`http://127.0.0.1:8080`) → proxy → Django (`http://127.0.0.1:8000`) → database.  
+**Typical local stack:** frontend on Vite (`http://127.0.0.1:8080`) → proxy → Django (`http://127.0.0.1:8000`) → database.
 **Typical production stack:** frontend (e.g. Vercel) proxies `/api` to `https://api.salamafarm.com`; API runs on **Hostinger VPS** (see `HOSTINGER_VPS_OPERATIONS.md`).
 
 ---

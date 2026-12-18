@@ -170,6 +170,8 @@ AFRICASTALKING_SENDER_ID = env("AFRICASTALKING_SENDER_ID", default="")
 OTP_DEV_MODE = env.bool("OTP_DEV_MODE", default=False)
 OTP_TTL_SECONDS = env.int("OTP_TTL_SECONDS", default=300)  # 5 min
 OTP_MAX_ATTEMPTS = env.int("OTP_MAX_ATTEMPTS", default=5)
+PASSWORD_RESET_TTL_SECONDS = env.int("PASSWORD_RESET_TTL_SECONDS", default=900)  # 15 min
+PASSWORD_RESET_DEV_MODE = env.bool("PASSWORD_RESET_DEV_MODE", default=True)
 
 # Cloudflare R2 (S3 API) — required only for POST /api/upload-url/ (see core.r2_client).
 R2_ACCOUNT_ID = env("R2_ACCOUNT_ID", default="")
@@ -183,7 +185,6 @@ R2_CORS_ORIGINS = [
     for part in env("R2_CORS_ORIGINS", default="").split(",")
     if part.strip()
 ]
-PASSWORD_RESET_TTL_SECONDS = env.int("PASSWORD_RESET_TTL_SECONDS", default=900)  # 15 min
 
 # Comma-separated OAuth client IDs (Android, iOS, Web) accepted as Google ID token audience.
 GOOGLE_OAUTH_CLIENT_IDS = [

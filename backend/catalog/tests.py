@@ -1,6 +1,7 @@
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase
 from django.urls import reverse
+from django.test import SimpleTestCase
 from rest_framework.test import APITestCase
 
 from accounts.models import VendorUser
@@ -8,6 +9,8 @@ from catalog.gallery import match_gallery_item, resolve_gallery_item
 from stores.models import AgrovetStore
 
 from .models import Product, ProductClick
+from .models import Product
+from .gallery import match_gallery_item, resolve_gallery_item
 
 
 class ProductPublicationTests(APITestCase):
@@ -59,11 +62,25 @@ class ProductPublicationTests(APITestCase):
         self.make_product(name="Hidden", status=Product.Status.DRAFT)
         self.make_product(name="Archived", status=Product.Status.ARCHIVED)
         self.make_product(name="Inactive published", active=False)
+        published = self.make_product(
+            name="Published",
+            status=Product.Status.PUBLISHED,
+        )
+
+        self.make_product(name="Draft")
+        self.make_product(name="Pending", status=Product.Status.PENDING)
+        self.make_product(name="Archived", status=Product.Status.ARCHIVED)
+        self.make_product(
+            name="Inactive published",
+            status=Product.Status.PUBLISHED,
+            active=False,
+        )
 
         closed_vendor = VendorUser.objects.create_user(
             email="closed@example.com",
             password="test-password",
         )
+
         closed_store = AgrovetStore.objects.create(
             owner=closed_vendor,
             name="Closed Agrovet",
@@ -73,6 +90,7 @@ class ProductPublicationTests(APITestCase):
             attendant_phone="+254711111111",
             open=False,
         )
+
         Product.objects.create(
             store=closed_store,
             name="Closed-store published",
@@ -92,10 +110,17 @@ class ProductPublicationTests(APITestCase):
     def test_publish_makes_hidden_product_visible_immediately(self):
         product = self.make_product(name="Show me", status=Product.Status.DRAFT)
 
-        response = self.client.post(reverse("product-publish", args=[product.id]))
+        response = self.client.post(
+            reverse("product-publish", args=[product.id])
+        )
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["status"], Product.Status.PUBLISHED)
+        self.assertEqual(response.data["status"], Product.Status.PENDING)
+
+        product.refresh_from_db()
+
+        self.assertEqual(product.status, Product.Status.PENDING)
 
     def test_status_cannot_be_set_through_product_update(self):
         product = self.make_product(name="No direct status", status=Product.Status.DRAFT)
@@ -107,22 +132,40 @@ class ProductPublicationTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, 400)
+        self.assertIn("status", response.data)
+
         product.refresh_from_db()
+
         self.assertEqual(product.status, Product.Status.DRAFT)
 
     def test_unpublish_hides_product(self):
         product = self.make_product(name="Hide me")
+    def test_unpublish_moves_pending_product_back_to_draft(self):
+        product = self.make_product(
+            name="Withdraw me",
+            status=Product.Status.PENDING,
+        )
 
-        response = self.client.post(reverse("product-unpublish", args=[product.id]))
+        response = self.client.post(
+            reverse("product-unpublish", args=[product.id])
+        )
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["status"], Product.Status.DRAFT)
 
     def test_archive_removes_published_product_from_marketplace(self):
-        product = self.make_product(name="Archive me")
+        product = self.make_product(
+            name="Archive me",
+            status=Product.Status.PUBLISHED,
+        )
 
-        response = self.client.post(reverse("product-archive", args=[product.id]))
-        marketplace = self.client.get(reverse("marketplace-product-list"))
+        response = self.client.post(
+            reverse("product-archive", args=[product.id])
+        )
+
+        marketplace = self.client.get(
+            reverse("marketplace-product-list")
+        )
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["status"], Product.Status.ARCHIVED)
@@ -249,8 +292,10 @@ class ProductCsvImportDuplicateTests(APITestCase):
 
 
 class GalleryMatchTests(SimpleTestCase):
+
     def test_matches_ridomil_variant_names(self):
         item = match_gallery_item("Ridomil Gold MZ 68WG")
+
         self.assertIsNotNone(item)
         self.assertEqual(item.id, "ridomil-gold")
 
@@ -270,23 +315,54 @@ class GalleryMatchTests(SimpleTestCase):
         self.assertIsNone(match_gallery_item("DAP Fertilizer 50KG"))
 
     def test_category_fallback_only_when_requested(self):
-        name_only = resolve_gallery_item("DAP Fertilizer 50KG", "Fertilizer", 1, fill_category=False)
+        name_only = resolve_gallery_item(
+            "DAP Fertilizer 50KG",
+            "Fertilizer",
+            1,
+            fill_category=False,
+        )
+
         self.assertIsNone(name_only)
-        filled = resolve_gallery_item("DAP Fertilizer 50KG", "Fertilizer", 1, fill_category=True)
+
+        filled = resolve_gallery_item(
+            "DAP Fertilizer 50KG",
+            "Fertilizer",
+            1,
+            fill_category=True,
+        )
+
         self.assertIsNotNone(filled)
+
         item, reason = filled
+
         self.assertEqual(reason, "category")
         self.assertEqual(item.category, "Fertilizer")
 
     def test_infers_seeds_when_catalog_category_is_wrong(self):
-        filled = resolve_gallery_item("Hybrid Maize Seed H614", "Fertilizer", 3, fill_category=True)
+        filled = resolve_gallery_item(
+            "Hybrid Maize Seed H614",
+            "Fertilizer",
+            3,
+            fill_category=True,
+        )
+
         self.assertIsNotNone(filled)
+
         item, reason = filled
+
         self.assertEqual(reason, "category")
         self.assertEqual(item.category, "Seeds")
 
     def test_infers_pesticides_for_insecticide_mislabeled_as_fertilizer(self):
-        filled = resolve_gallery_item("Belt 480 SC Insecticide", "Fertilizer", 7, fill_category=True)
+        filled = resolve_gallery_item(
+            "Belt 480 SC Insecticide",
+            "Fertilizer",
+            7,
+            fill_category=True,
+        )
+
         self.assertIsNotNone(filled)
+
         item, _reason = filled
+
         self.assertEqual(item.category, "Pesticides")

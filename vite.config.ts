@@ -6,12 +6,30 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
-// Live API. Previous EC2 origin kept for reference:
-// const djangoOrigin = (process.env.DJANGO_API_ORIGIN || "http://34.255.196.223:8000").replace(/\/$/, "");
-const djangoOrigin = (
-  process.env.DJANGO_API_ORIGIN ||
-  (process.env.NODE_ENV === "production" ? "https://api.salamafarm.com" : "http://127.0.0.1:8000")
-).replace(/\/$/, "");
+// Override with DJANGO_API_ORIGIN when running a local Django backend.
+const djangoOrigin = (process.env.DJANGO_API_ORIGIN || "https://api-next.salamafarm.com").replace(
+  /\/$/,
+  "",
+);
+
+// Shared by every deployed target: browser → /api/** → Django (no CORS).
+const apiProxyRule = {
+  "/api/**": { proxy: `${djangoOrigin}/api/**` },
+};
+
+function nitroConfig() {
+  // Vercel sets VERCEL=1 during `npm run build`; needs the vercel preset so SSR
+  // runs as a Function instead of a Cloudflare worker served as static files.
+  if (process.env.VERCEL) {
+    return { preset: "vercel" as const, routeRules: apiProxyRule };
+  }
+  // Docker / self-hosted: build a standalone Node server (.output/server/index.mjs).
+  if (process.env.NITRO_TARGET === "node") {
+    return { preset: "node-server" as const, routeRules: apiProxyRule };
+  }
+  // Lovable/local builds keep Nitro's Cloudflare default.
+  return {};
+}
 
 export default defineConfig({
   tanstackStart: {
@@ -21,7 +39,6 @@ export default defineConfig({
   },
   // Do not set ssr.optimizeDeps.include for @tanstack/* — pre-bundling can resolve a second
   // copy of react and break SSR with "Invalid hook call" / useContext on null.
-  // Local browser → /api/** → API server (no CORS). Vercel build uses Nitro proxy the same way.
   vite: {
     server: {
       // Lovable defaults to host `::`; on Windows, HMR WebSockets often fail when the tab uses localhost.
@@ -40,26 +57,9 @@ export default defineConfig({
         },
       },
     },
-    ssr: {
-      resolve: {
-        dedupe: [
-          "react",
-          "react-dom",
-          "react/jsx-runtime",
-          "react/jsx-dev-runtime",
-        ],
-      },
+    resolve: {
+      dedupe: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
     },
   },
-  // Lovable/local builds keep Nitro's Cloudflare default. Vercel sets VERCEL=1
-  // during `npm run build` and needs the vercel preset so SSR runs as a Function
-  // instead of a Cloudflare worker served as static files (which 500s on GET /).
-  nitro: process.env.VERCEL
-    ? {
-        preset: "vercel",
-        routeRules: {
-          "/api/**": { proxy: `${djangoOrigin}/api/**` },
-        },
-      }
-    : {},
+  nitro: nitroConfig(),
 });
