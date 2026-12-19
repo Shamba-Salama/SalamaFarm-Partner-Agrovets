@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { CheckCircle2, FileText, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { CheckCircle2, FileText, Receipt, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
 import { PortalLayout } from "@/components/portal/PortalLayout";
+import { PortalEmptyState, PortalTableSkeleton } from "@/components/portal/PortalEmptyState";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -239,20 +240,28 @@ function OrdersPage() {
               <TableBody>
                 {ordersLoading && orders.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
-                      Loading orders…
+                    <TableCell colSpan={9} className="p-4">
+                      <PortalTableSkeleton rows={4} cols={5} />
                     </TableCell>
                   </TableRow>
                 ) : rows.length === 0 && orders.length === 0 && !filtersActive ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
-                      No orders yet
+                    <TableCell colSpan={9} className="p-4">
+                      <PortalEmptyState
+                        icon={Receipt}
+                        title="No orders yet"
+                        description="Counter sales and farmer orders will appear in this log."
+                      />
                     </TableCell>
                   </TableRow>
                 ) : rows.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
-                      No transactions match your search.
+                    <TableCell colSpan={9} className="p-4">
+                      <PortalEmptyState
+                        icon={Search}
+                        title="No transactions match your search"
+                        description="Try another M-Pesa code, customer, or product name."
+                      />
                     </TableCell>
                   </TableRow>
                 ) : (

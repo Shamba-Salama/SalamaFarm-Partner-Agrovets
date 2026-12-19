@@ -111,8 +111,8 @@ Environment variables are loaded from `.env` via **django-environ** (see `.env.e
 
 | Method | Path | Auth |
 |--------|------|------|
-| GET | `/api/v1/products/` | JWT — filters: `category`, `active`, `search`; includes `status` and `click_count` |
-| POST | `/api/v1/products/` | JWT — creates a `published` product (live in the app immediately); `store` set from user, never body |
+| GET | `/api/v1/products/` | JWT — filters: `category`, `active`, `status`, `search`; includes `status`, `click_count`, `manufacturer`, `sku`, and `images[]` |
+| POST | `/api/v1/products/` | JWT — creates a `published` product (live in the app immediately); optional `manufacturer`, `sku`, `images[]`; `store` set from user, never body |
 | GET/PATCH/DELETE | `/api/v1/products/{id}/` | JWT — cross-store ids → 404 |
 | POST | `/api/v1/products/{id}/toggle/` | JWT — flip `active` |
 | POST | `/api/v1/products/{id}/publish/` | JWT — show a hidden (`draft`) product in the app again |
@@ -125,10 +125,12 @@ Environment variables are loaded from `.env` via **django-environ** (see `.env.e
 
 There is **no review step**. Statuses are `published` (visible in the app), `draft`
 (hidden by the vendor) and `archived`. Uploads and CSV imports are published straight
-away. Migration `catalog.0004` moves every existing `draft`/`pending` product to
-`published`. `GET /api/v1/marketplace/products/` returns published products that are
-also active and belong to open stores. Each product's nested `store` carries
-`payment_details` for checkout.
+away. Each product can have ordered `images[]`; the first image is also the cover
+`image`. Migration `catalog.0004` moves existing `draft`/`pending` products to
+`published` and seeds image galleries from existing cover images. `GET
+/api/v1/marketplace/products/` returns published products that are also active and
+belong to open stores. Each product's nested `store` carries `payment_details` for
+checkout.
 
 ### Click tracking (mobile app)
 

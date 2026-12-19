@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { MessageSquareText } from "lucide-react";
+import { MessageSquareText, MessagesSquare } from "lucide-react";
 
 import { PortalLayout } from "@/components/portal/PortalLayout";
+import { PortalEmptyState, PortalListSkeleton } from "@/components/portal/PortalEmptyState";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ChannelBadge } from "@/components/portal/ChatDrawer";
@@ -38,16 +39,26 @@ function MessagesPage() {
       subtitle={`${threads.length} conversations · ${unreadMessages} unread`}
     >
       {threadsLoading && !threadsReady ? (
-        <p className="py-16 text-center text-sm text-muted-foreground">Loading conversations…</p>
+        <PortalListSkeleton rows={6} />
       ) : threads.length === 0 ? (
-        <p className="py-16 text-center text-sm text-muted-foreground">No conversations yet</p>
+        <PortalEmptyState
+          icon={MessagesSquare}
+          title="No conversations yet"
+          description="When farmers message your agrovet, their chats will appear here."
+        />
       ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {threads.map((t) => {
             const last = t.lastMessage;
             return (
-              <Card key={t.id} className={cn(t.unread > 0 && "ring-2 ring-primary/40")}>
-                <CardContent className="space-y-2 p-4">
+              <Card
+                key={t.id}
+                className={cn(
+                  "transition-colors hover:border-primary/25",
+                  t.unread > 0 && "border-primary/30 bg-primary-soft/40 ring-1 ring-primary/25",
+                )}
+              >
+                <CardContent className="space-y-2.5 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate font-semibold">{t.farmer}</p>

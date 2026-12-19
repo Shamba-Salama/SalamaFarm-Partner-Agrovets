@@ -127,7 +127,11 @@ function SettingsPage() {
 
   const onSave = async () => {
     if (!valid || submitting) return;
-    if (latParsed === "invalid" || lngParsed === "invalid") return;
+
+    // After `valid`, coords are both numbers or both null — never "invalid".
+    const latitude = typeof latParsed === "number" ? latParsed : null;
+    const longitude = typeof lngParsed === "number" ? lngParsed : null;
+
     setSubmitting(true);
     try {
       await updateStore({
@@ -141,8 +145,8 @@ function SettingsPage() {
         paybillAccount: form.paybillAccount.trim(),
         mpesaPhone: form.mpesaPhone.replace(/[\s-]/g, ""),
         paymentAccountName: form.paymentAccountName.trim(),
-        latitude: latParsed,
-        longitude: lngParsed,
+        latitude,
+        longitude,
       });
       toast.success("Store profile saved");
     } catch (err) {

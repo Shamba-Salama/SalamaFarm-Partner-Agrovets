@@ -1,16 +1,41 @@
 import "./lib/error-capture";
 
-import tanstackServerEntry from "@tanstack/react-start/server-entry";
+import tanstackServerEntry, {
+  createServerEntry,
+  type ServerEntry,
+} from "@tanstack/react-start/server-entry";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 
-type ServerEntry = {
-  fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
+/** Resolve default/CJS interop without widening to `any`. */
+function resolveServerEntry(mod: unknown): ServerEntry {
+  if (
+    typeof mod === "object" &&
+    mod !== null &&
+    "fetch" in mod &&
+    typeof (mod as ServerEntry).fetch === "function"
+  ) {
+    return mod as ServerEntry;
+  }
+
+  if (typeof mod === "object" && mod !== null && "default" in mod) {
+    const nested = (mod as { default: unknown }).default;
+    if (
+      typeof nested === "object" &&
+      nested !== null &&
+      "fetch" in nested &&
+      typeof (nested as ServerEntry).fetch === "function"
+    ) {
+      return nested as ServerEntry;
+    }
+  }
+
+  throw new Error("Invalid @tanstack/react-start/server-entry module shape");
 }
 
 /** Static import avoids Vite module-runner timeouts loading the default entry via dynamic import(). */
-const serverHandler: ServerEntry = (tanstackServerEntry as { default?: ServerEntry }).default ?? tanstackServerEntry;
+const baseEntry = resolveServerEntry(tanstackServerEntry);
 
 // h3 swallows in-handler throws into a normal 500 Response with body
 // {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
@@ -38,10 +63,10 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
-export default {
-  async fetch(request: Request, env: unknown, ctx: unknown) {
+export default createServerEntry({
+  async fetch(request, opts) {
     try {
-      const response = await serverHandler.fetch(request, env, ctx);
+      const response = await baseEntry.fetch(request, opts);
       return await normalizeCatastrophicSsrResponse(response);
     } catch (error) {
       console.error(error);
@@ -51,4 +76,4 @@ export default {
       });
     }
   },
-};
+});

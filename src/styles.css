@@ -178,12 +178,12 @@
   background:
     radial-gradient(
       ellipse at 12% 8%,
-      color-mix(in oklch, var(--primary) 12%, transparent),
+      color-mix(in oklch, var(--primary) 14%, transparent),
       transparent 34rem
     ),
     radial-gradient(
       ellipse at 88% 18%,
-      color-mix(in oklch, var(--success) 10%, transparent),
+      color-mix(in oklch, var(--success) 12%, transparent),
       transparent 32rem
     ),
     linear-gradient(
@@ -192,6 +192,69 @@
       color-mix(in oklch, var(--primary) 5%, var(--background)) 55%,
       var(--background)
     );
+}
+
+.landing-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.landing-hero-visual {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      115deg,
+      color-mix(in oklch, var(--background) 88%, transparent) 0%,
+      color-mix(in oklch, var(--background) 55%, transparent) 42%,
+      color-mix(in oklch, var(--primary) 18%, transparent) 100%
+    ),
+    radial-gradient(
+      ellipse 80% 70% at 78% 42%,
+      color-mix(in oklch, var(--success) 22%, transparent),
+      transparent 62%
+    ),
+    radial-gradient(
+      ellipse 55% 45% at 12% 80%,
+      color-mix(in oklch, var(--primary) 16%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in oklch, var(--primary-soft) 70%, var(--background)),
+      var(--background)
+    );
+}
+
+.landing-hero-visual::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.22;
+  background-image:
+    radial-gradient(circle at 20% 30%, color-mix(in oklch, var(--primary) 35%, transparent) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 70% 60%, color-mix(in oklch, var(--success) 30%, transparent) 0 1px, transparent 1.5px);
+  background-size: 28px 28px, 36px 36px;
+}
+
+.landing-hero-band {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: -18%;
+  height: 46%;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(in oklch, var(--primary) 10%, transparent) 35%,
+    color-mix(in oklch, var(--sidebar) 18%, transparent)
+  );
+  filter: blur(2px);
 }
 
 .auth-backdrop-base {

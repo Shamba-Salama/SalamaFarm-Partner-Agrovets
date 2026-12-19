@@ -29,6 +29,8 @@ class Product(BaseStoreOwnedModel):
     name = models.CharField(max_length=160)
     category = models.CharField(max_length=32, choices=Category.choices)
     description = models.TextField(blank=True)
+    manufacturer = models.CharField(max_length=120, blank=True, default="")
+    sku = models.CharField(max_length=64, blank=True, default="")
     price = models.DecimalField(max_digits=10, decimal_places=2)
     stock = models.PositiveIntegerField(default=0)
     expiry = models.DateField(null=True, blank=True)
@@ -37,7 +39,7 @@ class Product(BaseStoreOwnedModel):
         max_length=500,
         blank=True,
         null=True,
-        help_text="Public HTTPS URL of the product photo (stored in R2 or CDN).",
+        help_text="Cover image URL (first of product images; stored in R2 or CDN).",
     )
     active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -89,3 +91,24 @@ class ProductClick(models.Model):
 
     def __str__(self) -> str:
         return f"click product={self.product_id} at {self.created_at:%Y-%m-%d %H:%M}"
+
+
+class ProductImage(models.Model):
+    """Ordered gallery image for a product (public HTTPS URL)."""
+
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name="gallery_images",
+    )
+    url = models.URLField(max_length=500)
+    sort_order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+        verbose_name = "product image"
+        verbose_name_plural = "product images"
+
+    def __str__(self) -> str:
+        return f"{self.product_id}:{self.sort_order}"

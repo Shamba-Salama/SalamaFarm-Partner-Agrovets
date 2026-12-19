@@ -49,8 +49,10 @@ class ProductViewSet(viewsets.ModelViewSet):
         return get_object_or_404(AgrovetStore, owner=self.request.user)
 
     def get_queryset(self):
-        qs = Product.objects.for_store(self.get_store()).annotate(
-            click_count=Count("clicks")
+        qs = (
+            Product.objects.for_store(self.get_store())
+            .annotate(click_count=Count("clicks"))
+            .prefetch_related("gallery_images")
         )
 
         category = self.request.query_params.get("category")
@@ -60,6 +62,10 @@ class ProductViewSet(viewsets.ModelViewSet):
         active = self.request.query_params.get("active")
         if active is not None and active != "":
             qs = qs.filter(active=active.lower() in ("1", "true", "yes"))
+
+        pub_status = self.request.query_params.get("status")
+        if pub_status:
+            qs = qs.filter(status=pub_status)
 
         search = self.request.query_params.get("search")
         if search:
@@ -212,6 +218,7 @@ class MarketplaceProductViewSet(viewsets.ReadOnlyModelViewSet):
                 store__open=True,
             )
             .select_related("store")
+            .prefetch_related("gallery_images")
             .order_by("name", "id")
         )
 

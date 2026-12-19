@@ -7,17 +7,21 @@ export type ProductPublicationStatus = "draft" | "published" | "archived";
 export type ApiProduct = {
   id: number;
   /** Optional for compatibility with older API responses. */
-  status?: ProductPublicationStatus;
+  status?: ProductPublicationStatus | "pending";
   name: string;
   category: string;
   description: string;
+  manufacturer?: string;
+  sku?: string;
   /** DRF DecimalField serializes as a string, e.g. "4850.00". */
   price: string;
   stock: number;
   expiry: string | null;
   image_emoji: string;
-  /** Public HTTPS URL of the product image (R2), or null if none. */
+  /** Cover image URL (first of images), or null. */
   image: string | null;
+  /** Ordered gallery URLs. */
+  images?: string[];
   active: boolean;
   /** Taps on this product in the customer mobile app (all time). */
   click_count?: number;
@@ -30,19 +34,20 @@ export type ProductWriteBody = {
   name: string;
   category: string;
   description: string;
+  manufacturer: string;
+  sku: string;
   price: number;
   stock: number;
   expiry: string | null;
   /** Local emoji fallback shown in the portal when no photo is present. */
   image: string;
   active: boolean;
-  /** Public image URL after direct upload to R2 (stored as `image` on the API). */
-  imageUrl: string | null;
+  /** Ordered public image URLs after R2 upload. */
+  images: string[];
   /**
-   * On edit, PATCH omits `image` unless the user changed the photo in this session,
-   * so other fields can be saved without clearing an existing URL.
+   * On edit, PATCH omits `images`/`image` unless the user changed photos in this session.
    */
-  imageUrlTouched?: boolean;
+  imagesTouched?: boolean;
 };
 
 export type CsvImportResult = {
@@ -52,18 +57,33 @@ export type CsvImportResult = {
   products: ApiProduct[];
 };
 
+function normalizeStatus(status: ApiProduct["status"] | undefined): ProductPublicationStatus {
+  if (status === "published" || status === "archived" || status === "draft") return status;
+  // Legacy pending → draft for older API payloads.
+  return "draft";
+}
+
 export function apiProductToProduct(p: ApiProduct) {
+  const images =
+    Array.isArray(p.images) && p.images.length > 0
+      ? p.images.filter((u): u is string => typeof u === "string" && u.trim().length > 0)
+      : p.image
+        ? [p.image]
+        : [];
   return {
     id: String(p.id),
-    status: p.status ?? "published",
+    status: normalizeStatus(p.status),
     name: p.name ?? "",
     category: p.category,
     description: p.description ?? "",
+    manufacturer: p.manufacturer ?? "",
+    sku: p.sku ?? "",
     price: Number(p.price),
     stock: Number(p.stock),
     expiry: p.expiry ?? null,
     image: p.image_emoji || "📦",
-    imageUrl: p.image ?? null,
+    imageUrl: images[0] ?? p.image ?? null,
+    images,
     active: Boolean(p.active),
     clicks: Number(p.click_count ?? 0) || 0,
   };
@@ -71,23 +91,27 @@ export function apiProductToProduct(p: ApiProduct) {
 
 export function productToApiCreateBody(p: ProductWriteBody): Record<string, unknown> {
   const expiry = p.expiry && String(p.expiry).trim() ? String(p.expiry).trim() : null;
+  const images = p.images.map((u) => u.trim()).filter(Boolean);
   return {
     name: p.name,
     category: p.category,
     description: p.description,
+    manufacturer: p.manufacturer.trim(),
+    sku: p.sku.trim(),
     price: p.price,
     stock: p.stock,
     expiry,
     image_emoji: p.image,
     active: p.active,
-    image: p.imageUrl?.trim() || null,
+    images,
+    image: images[0] ?? null,
   };
 }
 
 export function productToApiPatchBody(p: ProductWriteBody): Record<string, unknown> {
   const base = productToApiCreateBody(p);
-  if (!p.imageUrlTouched) {
-    const { image: _i, ...rest } = base;
+  if (!p.imagesTouched) {
+    const { image: _i, images: _imgs, ...rest } = base;
     return rest;
   }
   return base;

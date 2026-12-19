@@ -1,16 +1,13 @@
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase
 from django.urls import reverse
-from django.test import SimpleTestCase
 from rest_framework.test import APITestCase
 
 from accounts.models import VendorUser
-from catalog.gallery import match_gallery_item, resolve_gallery_item
 from stores.models import AgrovetStore
 
-from .models import Product, ProductClick
-from .models import Product
 from .gallery import match_gallery_item, resolve_gallery_item
+from .models import Product, ProductClick, ProductImage
 
 
 class ProductPublicationTests(APITestCase):
@@ -30,7 +27,7 @@ class ProductPublicationTests(APITestCase):
         )
         self.client.force_authenticate(user=self.vendor)
 
-    def make_product(self, *, name, status=Product.Status.PUBLISHED, active=True):
+    def make_product(self, *, name, status=Product.Status.PUBLISHED, active=True, **extra):
         return Product.objects.create(
             store=self.store,
             name=name,
@@ -39,6 +36,7 @@ class ProductPublicationTests(APITestCase):
             stock=5,
             status=status,
             active=active,
+            **extra,
         )
 
     def test_uploaded_product_is_published_and_visible_without_review(self):
@@ -60,15 +58,6 @@ class ProductPublicationTests(APITestCase):
     def test_marketplace_only_returns_published_active_products_from_open_stores(self):
         published = self.make_product(name="Published")
         self.make_product(name="Hidden", status=Product.Status.DRAFT)
-        self.make_product(name="Archived", status=Product.Status.ARCHIVED)
-        self.make_product(name="Inactive published", active=False)
-        published = self.make_product(
-            name="Published",
-            status=Product.Status.PUBLISHED,
-        )
-
-        self.make_product(name="Draft")
-        self.make_product(name="Pending", status=Product.Status.PENDING)
         self.make_product(name="Archived", status=Product.Status.ARCHIVED)
         self.make_product(
             name="Inactive published",
@@ -110,17 +99,19 @@ class ProductPublicationTests(APITestCase):
     def test_publish_makes_hidden_product_visible_immediately(self):
         product = self.make_product(name="Show me", status=Product.Status.DRAFT)
 
-        response = self.client.post(
-            reverse("product-publish", args=[product.id])
-        )
+        response = self.client.post(reverse("product-publish", args=[product.id]))
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["status"], Product.Status.PUBLISHED)
-        self.assertEqual(response.data["status"], Product.Status.PENDING)
 
         product.refresh_from_db()
+        self.assertEqual(product.status, Product.Status.PUBLISHED)
 
-        self.assertEqual(product.status, Product.Status.PENDING)
+        marketplace = self.client.get(reverse("marketplace-product-list"))
+        self.assertEqual(
+            [row["id"] for row in marketplace.data["results"]],
+            [product.id],
+        )
 
     def test_status_cannot_be_set_through_product_update(self):
         product = self.make_product(name="No direct status", status=Product.Status.DRAFT)
@@ -135,23 +126,31 @@ class ProductPublicationTests(APITestCase):
         self.assertIn("status", response.data)
 
         product.refresh_from_db()
-
         self.assertEqual(product.status, Product.Status.DRAFT)
 
-    def test_unpublish_hides_product(self):
-        product = self.make_product(name="Hide me")
-    def test_unpublish_moves_pending_product_back_to_draft(self):
+    def test_unpublish_moves_published_product_back_to_draft(self):
         product = self.make_product(
-            name="Withdraw me",
-            status=Product.Status.PENDING,
+            name="Unpublish me",
+            status=Product.Status.PUBLISHED,
         )
 
-        response = self.client.post(
-            reverse("product-unpublish", args=[product.id])
-        )
+        response = self.client.post(reverse("product-unpublish", args=[product.id]))
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["status"], Product.Status.DRAFT)
+
+        product.refresh_from_db()
+        self.assertEqual(product.status, Product.Status.DRAFT)
+
+        marketplace = self.client.get(reverse("marketplace-product-list"))
+        self.assertEqual(marketplace.data["results"], [])
+
+    def test_unpublish_rejects_draft(self):
+        product = self.make_product(name="Still draft", status=Product.Status.DRAFT)
+
+        response = self.client.post(reverse("product-unpublish", args=[product.id]))
+
+        self.assertEqual(response.status_code, 400)
 
     def test_archive_removes_published_product_from_marketplace(self):
         product = self.make_product(
@@ -159,18 +158,13 @@ class ProductPublicationTests(APITestCase):
             status=Product.Status.PUBLISHED,
         )
 
-        response = self.client.post(
-            reverse("product-archive", args=[product.id])
-        )
+        response = self.client.post(reverse("product-archive", args=[product.id]))
 
-        marketplace = self.client.get(
-            reverse("marketplace-product-list")
-        )
+        marketplace = self.client.get(reverse("marketplace-product-list"))
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["status"], Product.Status.ARCHIVED)
         self.assertEqual(marketplace.data["results"], [])
-
     def test_marketplace_exposes_store_payment_details(self):
         self.make_product(name="Pay me")
         self.client.force_authenticate(user=None)
@@ -291,8 +285,143 @@ class ProductCsvImportDuplicateTests(APITestCase):
         self.assertEqual(names, ["CAN Fertilizer", "DAP Fertilizer", "Dairy Meal"])
 
 
-class GalleryMatchTests(SimpleTestCase):
+class ProductImageTests(APITestCase):
+    def setUp(self):
+        self.vendor = VendorUser.objects.create_user(
+            email="images@example.com",
+            password="test-password",
+        )
+        self.store = AgrovetStore.objects.create(
+            owner=self.vendor,
+            name="Image Agrovet",
+            town="Nairobi",
+            county="Nairobi",
+            till="123456",
+            attendant_phone="+254700000000",
+            open=True,
+        )
+        self.client.force_authenticate(user=self.vendor)
 
+    def make_product(self, *, name, **extra):
+        return Product.objects.create(
+            store=self.store,
+            name=name,
+            category=Product.Category.SEEDS,
+            price="100.00",
+            stock=5,
+            **extra,
+        )
+
+    def test_create_accepts_manufacturer_sku_and_images(self):
+        response = self.client.post(
+            reverse("product-list"),
+            {
+                "name": "YaraMila",
+                "category": Product.Category.FERTILIZER,
+                "description": "Use as directed",
+                "manufacturer": "Yara",
+                "sku": "YM-50",
+                "price": "4500.00",
+                "stock": 12,
+                "images": [
+                    "https://cdn.example.com/a.jpg",
+                    "https://cdn.example.com/b.jpg",
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["manufacturer"], "Yara")
+        self.assertEqual(response.data["sku"], "YM-50")
+        self.assertEqual(
+            response.data["images"],
+            [
+                "https://cdn.example.com/a.jpg",
+                "https://cdn.example.com/b.jpg",
+            ],
+        )
+        self.assertEqual(response.data["image"], "https://cdn.example.com/a.jpg")
+
+        product = Product.objects.get(pk=response.data["id"])
+        self.assertEqual(product.gallery_images.count(), 2)
+        self.assertEqual(product.image, "https://cdn.example.com/a.jpg")
+
+    def test_patch_images_replaces_gallery_and_cover(self):
+        product = self.make_product(
+            name="Photo product",
+            image="https://cdn.example.com/old.jpg",
+        )
+        ProductImage.objects.create(
+            product=product,
+            url="https://cdn.example.com/old.jpg",
+            sort_order=0,
+        )
+
+        response = self.client.patch(
+            reverse("product-detail", args=[product.id]),
+            {
+                "images": [
+                    "https://cdn.example.com/new1.jpg",
+                    "https://cdn.example.com/new2.jpg",
+                ]
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data["images"],
+            [
+                "https://cdn.example.com/new1.jpg",
+                "https://cdn.example.com/new2.jpg",
+            ],
+        )
+        product.refresh_from_db()
+        self.assertEqual(product.image, "https://cdn.example.com/new1.jpg")
+        self.assertEqual(
+            list(product.gallery_images.order_by("sort_order").values_list("url", flat=True)),
+            [
+                "https://cdn.example.com/new1.jpg",
+                "https://cdn.example.com/new2.jpg",
+            ],
+        )
+
+    def test_marketplace_includes_images_and_manufacturer(self):
+        product = self.make_product(
+            name="Market item",
+            status=Product.Status.PUBLISHED,
+            manufacturer="Bayer",
+            sku="BY-1",
+            image="https://cdn.example.com/cover.jpg",
+        )
+        ProductImage.objects.create(
+            product=product,
+            url="https://cdn.example.com/cover.jpg",
+            sort_order=0,
+        )
+        ProductImage.objects.create(
+            product=product,
+            url="https://cdn.example.com/extra.jpg",
+            sort_order=1,
+        )
+
+        response = self.client.get(reverse("marketplace-product-list"))
+
+        self.assertEqual(response.status_code, 200)
+        row = response.data["results"][0]
+        self.assertEqual(row["manufacturer"], "Bayer")
+        self.assertEqual(row["sku"], "BY-1")
+        self.assertEqual(
+            row["images"],
+            [
+                "https://cdn.example.com/cover.jpg",
+                "https://cdn.example.com/extra.jpg",
+            ],
+        )
+
+
+class GalleryMatchTests(SimpleTestCase):
     def test_matches_ridomil_variant_names(self):
         item = match_gallery_item("Ridomil Gold MZ 68WG")
 

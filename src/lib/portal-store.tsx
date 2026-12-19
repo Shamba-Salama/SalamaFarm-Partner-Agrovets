@@ -58,6 +58,7 @@ import {
 } from "@/lib/messaging-api";
 import { ApiError } from "@/lib/api-client";
 import { getAccessToken } from "@/lib/auth-storage";
+import { emitNotification } from "@/lib/notifications-store";
 
 export type { WeeklySalesRow } from "@/lib/analytics-api";
 export { prepareWeeklySalesChartRows } from "@/lib/analytics-api";
@@ -78,11 +79,14 @@ export type Product = {
   name: string;
   category: Category;
   description: string;
+  manufacturer: string;
+  sku: string;
   price: number;
   stock: number;
   expiry: string | null;
   image: string;
   imageUrl?: string | null;
+  images: string[];
   active: boolean;
   status: ProductPublicationStatus;
   /** Mobile-app taps (all time). */
@@ -566,12 +570,30 @@ export function PortalProvider({ children }: { children: ReactNode }) {
   );
 
   const publishProduct = useCallback(
-    (id: string) => updateProductPublication(id, publishProductApi),
+    async (id: string) => {
+      const updated = await updateProductPublication(id, publishProductApi);
+      emitNotification({
+        type: "product_published",
+        title: "Product published",
+        body: `${updated.name} is now visible to farmers`,
+        meta: { productId: updated.id },
+      });
+      return updated;
+    },
     [updateProductPublication],
   );
 
   const unpublishProduct = useCallback(
-    (id: string) => updateProductPublication(id, unpublishProductApi),
+    async (id: string) => {
+      const updated = await updateProductPublication(id, unpublishProductApi);
+      emitNotification({
+        type: "product_unpublished",
+        title: "Product unpublished",
+        body: `${updated.name} was moved back to draft`,
+        meta: { productId: updated.id },
+      });
+      return updated;
+    },
     [updateProductPublication],
   );
 

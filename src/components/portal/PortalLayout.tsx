@@ -26,6 +26,7 @@ import { isAdminOnly, useAuth } from "@/lib/auth-context";
 import { formatApiError } from "@/lib/format-api-error";
 import { usePortal } from "@/lib/portal-store";
 import { ChatDrawer } from "@/components/portal/ChatDrawer";
+import { NotificationCenter } from "@/components/portal/NotificationCenter";
 import { StkPushDialog } from "@/components/portal/StkPushDialog";
 import { ExportSalesDialog } from "@/components/portal/ExportSalesDialog";
 import {
@@ -50,6 +51,8 @@ const nav = [
   { to: "/customers", label: "Follow-Ups", shortLabel: "Follow", icon: Users, badge: "none" },
   { to: "/settings", label: "Settings", shortLabel: "Settings", icon: Store, badge: "none" },
 ] as const;
+
+const mobilePrimaryNav = nav.slice(0, 4);
 
 export function PortalLayout({
   title,
@@ -195,6 +198,7 @@ export function PortalLayout({
             </div>
 
             <div className="-mx-3 flex items-center gap-2 overflow-x-auto px-3 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+              <NotificationCenter />
               <button
                 type="button"
                 disabled={togglingOpen}
@@ -244,8 +248,48 @@ export function PortalLayout({
           </div>
         </header>
 
-        <main className="min-w-0 px-3 pb-6 pt-4 sm:px-6 sm:pt-5 lg:pb-10">{children}</main>
+        <main className="min-w-0 px-3 pb-20 pt-4 sm:px-6 sm:pt-5 lg:pb-10">{children}</main>
       </div>
+
+      <nav
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur lg:hidden"
+        aria-label="Primary"
+      >
+        <div className="grid grid-cols-5 gap-0.5">
+          {mobilePrimaryNav.map((item) => {
+            const count = badgeFor(item.badge);
+            const active = pathname === item.to;
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={cn(
+                  "relative flex flex-col items-center gap-0.5 rounded-md px-1 py-1.5 text-[10px] font-medium transition-colors",
+                  active ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-muted",
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{item.shortLabel}</span>
+                {count > 0 ? (
+                  <span className="absolute right-1 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[9px] font-bold text-destructive-foreground">
+                    {count > 9 ? "9+" : count}
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="flex flex-col items-center gap-0.5 rounded-md px-1 py-1.5 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-muted"
+            aria-label="More navigation"
+          >
+            <Menu className="h-4 w-4" />
+            <span>More</span>
+          </button>
+        </div>
+      </nav>
 
       <ChatDrawer />
       <StkPushDialog open={stkOpen} onOpenChange={setStkOpen} />

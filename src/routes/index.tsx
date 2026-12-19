@@ -1,24 +1,28 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
 import {
   Activity,
   AlertTriangle,
   ArrowRight,
   BarChart3,
   Check,
+  FileWarning,
   LayoutDashboard,
   Leaf,
   MapPin,
   MessagesSquare,
+  MousePointerClick,
   Package,
+  PackageOpen,
+  PackageX,
   Receipt,
   Sprout,
   Store,
   TrendingUp,
-  Users,
   UserRound,
+  Users,
+  Wallet,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Bar,
   BarChart,
@@ -33,15 +37,23 @@ import {
 } from "recharts";
 
 import { PortalLayout } from "@/components/portal/PortalLayout";
+import {
+  PortalEmptyState,
+  PortalListSkeleton,
+  PortalMetricSkeleton,
+} from "@/components/portal/PortalEmptyState";
+import { SiteFooter } from "@/components/marketing/SiteFooter";
 import { BrandLogo } from "@/components/BrandLogo";
 import { AuthLoadingScreen } from "@/components/AuthShell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth-context";
 import { formatKES, prepareWeeklySalesChartRows, stockStatus, usePortal } from "@/lib/portal-store";
 import { ChannelBadge } from "@/components/portal/ChatDrawer";
 import { fetchProductClicks, type ProductClickStats } from "@/lib/analytics-api";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -134,194 +146,179 @@ function LandingPage() {
       <div className="landing-glow landing-glow-one" aria-hidden />
       <div className="landing-glow landing-glow-two" aria-hidden />
 
-      <header className="landing-enter relative z-10 mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 sm:px-8 lg:px-12">
-        <Link to="/" aria-label="SalamaFarm home">
-          <BrandLogo tone="plain" showPartnerLabel markClassName="h-10 sm:h-11" />
-        </Link>
-        <nav className="flex items-center gap-2 sm:gap-3" aria-label="Main navigation">
-          <a
-            href="#features"
-            className="hidden rounded-full px-3 py-2 text-sm font-semibold text-foreground/75 transition hover:bg-white/60 hover:text-primary sm:inline-flex sm:px-4"
-          >
-            Explore the platform
-          </a>
-          <Link
-            to="/login"
-            className="rounded-full px-3 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-white/60 hover:text-primary sm:px-4"
-          >
-            Sign In
-          </Link>
-          <Link
-            to="/onboarding"
-            className="hidden items-center gap-1.5 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/15 transition hover:-translate-y-0.5 hover:bg-primary/90 sm:inline-flex sm:px-5"
-          >
-            Create Account <ArrowRight className="h-4 w-4" aria-hidden />
-          </Link>
-        </nav>
-      </header>
+      <div className="landing-hero">
+        <div className="landing-hero-visual" aria-hidden />
+        <div className="landing-hero-band" aria-hidden />
 
-      <section className="relative z-10 mx-auto grid min-h-[calc(100svh-5rem)] w-full max-w-7xl items-center gap-10 px-5 pb-16 pt-6 sm:px-8 sm:pb-20 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12 lg:px-12">
-        <div className="landing-enter landing-delay-1 landing-glass rounded-[2rem] p-6 sm:p-9 lg:p-11">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/10 bg-white/55 px-3.5 py-2 text-xs font-semibold tracking-wide text-primary shadow-sm backdrop-blur-xl sm:text-sm">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-40" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
-            </span>
-            YOUR AGROVET, CONNECTED
-          </div>
-          <h1 className="font-display max-w-xl text-4xl leading-[1.07] font-extrabold tracking-[-0.045em] text-foreground sm:text-5xl md:text-6xl">
-            Welcome to Salama Farm
-          </h1>
-          <p className="mt-6 max-w-xl text-lg leading-7 font-semibold text-primary sm:text-xl sm:leading-8">
-            Empowering Agrovet Partners to manage products, connect with farmers, and grow their
-            agricultural services.
-          </p>
-          <p className="mt-4 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
-            Manage your agrovet operations, upload products, communicate with farmers, and provide
-            better agricultural support through one simple dashboard.
-          </p>
-
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Link
-              to="/onboarding"
-              className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-primary-foreground shadow-xl shadow-primary/20 transition duration-300 hover:-translate-y-1 hover:shadow-2xl hover:shadow-primary/25"
+        <header className="landing-enter relative z-10 mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 sm:px-8 lg:px-12">
+          <Link to="/" aria-label="SalamaFarm home">
+            <BrandLogo tone="plain" showPartnerLabel markClassName="h-10 sm:h-11" />
+          </Link>
+          <nav className="flex items-center gap-2 sm:gap-3" aria-label="Main navigation">
+            <a
+              href="#features"
+              className="hidden rounded-full px-3 py-2 text-sm font-semibold text-foreground/75 transition hover:bg-white/60 hover:text-primary sm:inline-flex sm:px-4"
             >
-              Create Agrovet Account
-              <ArrowRight
-                className="h-4 w-4 transition-transform group-hover:translate-x-1"
-                aria-hidden
-              />
-            </Link>
+              Features
+            </a>
+            <a
+              href="#about"
+              className="hidden rounded-full px-3 py-2 text-sm font-semibold text-foreground/75 transition hover:bg-white/60 hover:text-primary md:inline-flex md:px-4"
+            >
+              About
+            </a>
             <Link
               to="/login"
-              className="inline-flex min-h-12 items-center justify-center gap-1 rounded-full border border-white/80 bg-white/50 px-5 py-3 text-sm font-semibold text-foreground shadow-sm backdrop-blur-xl transition hover:bg-white/80"
+              className="rounded-full px-3 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-white/60 hover:text-primary sm:px-4"
             >
               Sign In
             </Link>
-          </div>
+            <Link
+              to="/onboarding"
+              className="hidden items-center gap-1.5 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/15 transition hover:-translate-y-0.5 hover:bg-primary/90 sm:inline-flex sm:px-5"
+            >
+              Create Account <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          </nav>
+        </header>
 
-          <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-muted-foreground sm:text-sm">
-            <span className="inline-flex items-center gap-1.5">
-              <Check className="h-4 w-4 text-primary" aria-hidden /> Made for agrovet partners
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Check className="h-4 w-4 text-primary" aria-hidden /> Connected to farmers
-            </span>
-          </div>
-        </div>
+        <section className="relative z-10 mx-auto grid min-h-[calc(100svh-5rem)] w-full max-w-7xl items-center gap-10 px-5 pb-20 pt-8 sm:px-8 sm:pb-24 lg:grid-cols-[1.08fr_0.92fr] lg:gap-14 lg:px-12 lg:pt-4">
+          <div className="landing-enter landing-delay-1">
+            <p className="mb-5 text-xs font-bold tracking-[0.2em] text-primary uppercase sm:text-[13px]">
+              Salama Farm · Partner Agrovets
+            </p>
+            <h1 className="font-display max-w-2xl text-4xl leading-[1.05] font-extrabold tracking-[-0.045em] text-foreground sm:text-5xl md:text-6xl lg:text-[4.1rem]">
+              Salama Farm
+            </h1>
+            <p className="mt-5 max-w-xl text-lg leading-8 font-semibold text-primary sm:text-xl sm:leading-8">
+              The agrovet partner platform for products, farmers, and everyday store operations.
+            </p>
+            <p className="mt-4 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
+              Upload inventory, reply to farmer questions, track orders, and keep your store profile
+              ready — all from one trusted dashboard.
+            </p>
 
-        <div className="landing-enter landing-delay-2 relative mx-auto w-full max-w-[34rem] lg:ml-auto">
-          <div className="absolute -left-7 top-16 z-10 hidden -rotate-6 items-center gap-3 rounded-2xl border border-white/70 bg-white/75 p-3.5 shadow-xl shadow-emerald-950/10 backdrop-blur-xl sm:flex">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">
-              <TrendingUp className="h-5 w-5" aria-hidden />
-            </span>
-            <span>
-              <span className="block text-xs text-muted-foreground">Your business</span>
-              <span className="block text-sm font-bold text-foreground">Moving forward</span>
-            </span>
-          </div>
-          <div className="absolute -right-3 bottom-14 z-10 hidden rotate-3 items-center gap-3 rounded-2xl border border-white/70 bg-white/75 p-3.5 shadow-xl shadow-emerald-950/10 backdrop-blur-xl sm:flex">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">
-              <MessagesSquare className="h-5 w-5" aria-hidden />
-            </span>
-            <span>
-              <span className="block text-xs text-muted-foreground">Farmer messages</span>
-              <span className="block text-sm font-bold text-foreground">
-                A little closer, daily
+            <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <Link
+                to="/onboarding"
+                className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-primary-foreground shadow-xl shadow-primary/20 transition duration-300 hover:-translate-y-1 hover:shadow-2xl hover:shadow-primary/25"
+              >
+                Create Agrovet Account
+                <ArrowRight
+                  className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                  aria-hidden
+                />
+              </Link>
+              <Link
+                to="/login"
+                className="inline-flex min-h-12 items-center justify-center gap-1 rounded-full border border-primary/15 bg-white/70 px-5 py-3 text-sm font-semibold text-foreground shadow-sm backdrop-blur-xl transition hover:bg-white"
+              >
+                Sign In
+              </Link>
+            </div>
+
+            <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-muted-foreground sm:text-sm">
+              <span className="inline-flex items-center gap-1.5">
+                <Check className="h-4 w-4 text-primary" aria-hidden /> Made for agrovet partners
               </span>
-            </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Check className="h-4 w-4 text-primary" aria-hidden /> Connected to farmers
+              </span>
+            </div>
           </div>
 
-          <div className="landing-glass relative overflow-hidden rounded-[2rem] p-3 shadow-2xl shadow-emerald-950/10 sm:rounded-[2.5rem] sm:p-4">
-            <div
-              className="absolute inset-0 bg-gradient-to-br from-white/70 via-white/25 to-primary/10"
-              aria-hidden
-            />
-            <div className="relative rounded-[1.45rem] border border-white/80 bg-white/75 p-4 backdrop-blur-2xl sm:rounded-[2rem] sm:p-6">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/15">
-                    <Leaf className="h-5 w-5" aria-hidden />
-                  </span>
-                  <span>
-                    <span className="block text-sm font-bold text-foreground">Your agrovet</span>
-                    <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <span className="h-1.5 w-1.5 rounded-full bg-success" />
-                      Ready for a fresh start
+          <div className="landing-enter landing-delay-2 relative mx-auto w-full max-w-[34rem] lg:ml-auto">
+            <div className="landing-glass relative overflow-hidden rounded-[2rem] p-3 shadow-2xl shadow-emerald-950/10 sm:rounded-[2.5rem] sm:p-4">
+              <div
+                className="absolute inset-0 bg-gradient-to-br from-white/75 via-white/30 to-primary/12"
+                aria-hidden
+              />
+              <div className="relative rounded-[1.45rem] border border-white/80 bg-white/80 p-4 backdrop-blur-2xl sm:rounded-[2rem] sm:p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-11 w-11 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/15">
+                      <Leaf className="h-5 w-5" aria-hidden />
                     </span>
+                    <span>
+                      <span className="block text-sm font-bold text-foreground">
+                        Partner portal
+                      </span>
+                      <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <span className="h-1.5 w-1.5 rounded-full bg-success" />
+                        Salama Farm Agrovet
+                      </span>
+                    </span>
+                  </div>
+                  <span className="rounded-full border border-primary/10 bg-primary/5 px-3 py-1.5 text-[11px] font-semibold text-primary">
+                    DASHBOARD
                   </span>
                 </div>
-                <span className="rounded-full border border-primary/10 bg-primary/5 px-3 py-1.5 text-[11px] font-semibold text-primary">
-                  PARTNER SPACE
-                </span>
-              </div>
 
-              <div className="mt-6 grid grid-cols-2 gap-3">
-                <div className="rounded-2xl border border-white bg-white/80 p-4 shadow-sm">
-                  <div className="flex items-center justify-between text-muted-foreground">
-                    <span className="text-xs font-medium">Inventory</span>
-                    <Package className="h-4 w-4 text-primary" aria-hidden />
-                  </div>
-                  <p className="font-display mt-3 text-lg font-bold tracking-tight text-foreground">
-                    Product management
-                  </p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">Organize your products</p>
-                </div>
-                <div className="rounded-2xl border border-white bg-white/80 p-4 shadow-sm">
-                  <div className="flex items-center justify-between text-muted-foreground">
-                    <span className="text-xs font-medium">Messages</span>
-                    <MessagesSquare className="h-4 w-4 text-primary" aria-hidden />
-                  </div>
-                  <p className="font-display mt-3 text-lg font-bold tracking-tight text-foreground">
-                    Farmer conversations
-                  </p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    Connect and offer support
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-4 rounded-2xl border border-white bg-white/80 p-4 shadow-sm sm:p-5">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-bold text-foreground">Dashboard Overview</span>
-                  <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/7 text-primary">
-                    <BarChart3 className="h-4 w-4" aria-hidden />
-                  </span>
-                </div>
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  {[
-                    { icon: TrendingUp, label: "Sales overview" },
-                    { icon: Package, label: "Active products" },
-                    { icon: MessagesSquare, label: "Farmer messages" },
-                    { icon: Users, label: "Follow-ups" },
-                  ].map(({ icon: Icon, label }) => (
-                    <div
-                      key={label}
-                      className="flex items-center gap-2 rounded-xl border border-border/60 bg-white/75 p-3"
-                    >
-                      <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-                      <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
+                <div className="mt-6 grid grid-cols-2 gap-3">
+                  <div className="rounded-2xl border border-white bg-white/85 p-4 shadow-sm">
+                    <div className="flex items-center justify-between text-muted-foreground">
+                      <span className="text-xs font-medium">Inventory</span>
+                      <Package className="h-4 w-4 text-primary" aria-hidden />
                     </div>
-                  ))}
+                    <p className="font-display mt-3 text-lg font-bold tracking-tight text-foreground">
+                      Product management
+                    </p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      Organize your catalogue
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-white bg-white/85 p-4 shadow-sm">
+                    <div className="flex items-center justify-between text-muted-foreground">
+                      <span className="text-xs font-medium">Messages</span>
+                      <MessagesSquare className="h-4 w-4 text-primary" aria-hidden />
+                    </div>
+                    <p className="font-display mt-3 text-lg font-bold tracking-tight text-foreground">
+                      Farmer conversations
+                    </p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">Support in real time</p>
+                  </div>
                 </div>
-              </div>
 
-              <div className="mt-4 flex items-center gap-3 rounded-2xl border border-white/90 bg-primary/5 p-3.5">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-primary shadow-sm">
-                  <Activity className="h-4 w-4" aria-hidden />
-                </span>
-                <p className="text-xs leading-relaxed text-foreground/75">
-                  Products, farmer conversations, and orders in one portal.
-                </p>
+                <div className="mt-4 rounded-2xl border border-white bg-white/85 p-4 shadow-sm sm:p-5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-bold text-foreground">Dashboard Overview</span>
+                    <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/7 text-primary">
+                      <BarChart3 className="h-4 w-4" aria-hidden />
+                    </span>
+                  </div>
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    {[
+                      { icon: TrendingUp, label: "Sales overview" },
+                      { icon: Package, label: "Active products" },
+                      { icon: MessagesSquare, label: "Farmer messages" },
+                      { icon: Users, label: "Follow-ups" },
+                    ].map(({ icon: Icon, label }) => (
+                      <div
+                        key={label}
+                        className="flex items-center gap-2 rounded-xl border border-border/60 bg-white/75 p-3"
+                      >
+                        <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                        <span className="text-[11px] font-medium text-muted-foreground">
+                          {label}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-4 flex items-center gap-3 rounded-2xl border border-white/90 bg-primary/5 p-3.5">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-primary shadow-sm">
+                    <Activity className="h-4 w-4" aria-hidden />
+                  </span>
+                  <p className="text-xs leading-relaxed text-foreground/75">
+                    Products, farmer conversations, and orders in one portal.
+                  </p>
+                </div>
               </div>
             </div>
           </div>
-          <div
-            className="pointer-events-none absolute -bottom-10 -left-10 -z-10 h-48 w-48 rounded-full bg-success/20 blur-3xl"
-            aria-hidden
-          />
-        </div>
-      </section>
+        </section>
+      </div>
 
       <section
         id="features"
@@ -396,18 +393,20 @@ function LandingPage() {
         </div>
       </section>
 
-      <section className="relative z-10 border-y border-white/60 bg-white/35 px-5 py-16 backdrop-blur-sm sm:px-8 sm:py-20 lg:px-12">
+      <section
+        id="about"
+        className="relative z-10 scroll-mt-8 border-y border-white/60 bg-white/35 px-5 py-16 backdrop-blur-sm sm:px-8 sm:py-20 lg:px-12"
+      >
         <div className="mx-auto grid max-w-7xl items-center gap-10 lg:grid-cols-[0.8fr_1.2fr]">
           <ScrollReveal>
-            <p className="text-xs font-bold tracking-[0.18em] text-primary uppercase">
-              A look inside
-            </p>
+            <p className="text-xs font-bold tracking-[0.18em] text-primary uppercase">About</p>
             <h2 className="font-display mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
               A dashboard built around your work.
             </h2>
             <p className="mt-4 text-sm leading-6 text-muted-foreground sm:text-base">
-              Sign in to manage your inventory, follow farmer conversations, review orders, and
-              update your store settings in the existing partner portal.
+              Salama Farm connects agrovet partners with the tools to manage inventory, follow
+              farmer conversations, review orders, and keep store settings current — in one trusted
+              partner portal.
             </p>
           </ScrollReveal>
           <ScrollReveal delay={100}>
@@ -444,17 +443,7 @@ function LandingPage() {
         </ScrollReveal>
       </section>
 
-      <footer className="relative z-10 mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 py-7 text-center sm:flex-row sm:px-8 sm:text-left lg:px-12">
-        <p className="text-xs text-muted-foreground">
-          Rooted in community. Growing with SalamaFarm.
-        </p>
-        <Link
-          to="/login"
-          className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-        >
-          Continue to your account <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-        </Link>
-      </footer>
+      <SiteFooter />
     </main>
   );
 }
@@ -595,19 +584,42 @@ function ScrollReveal({
   );
 }
 
+function localDateKey(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function orderDateKey(order: { date: string; paidAt: string | null }) {
+  if (order.paidAt) {
+    const d = new Date(order.paidAt);
+    if (!Number.isNaN(d.getTime())) return localDateKey(d);
+  }
+  const raw = String(order.date ?? "").trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+  const parsed = new Date(raw);
+  if (!Number.isNaN(parsed.getTime())) return localDateKey(parsed);
+  return "";
+}
+
 function DashboardPage() {
   const {
     orders,
     products,
+    productsLoading,
+    productsReady,
+    ordersLoading,
+    ordersReady,
     threads,
     unreadMessages,
     profile,
+    appVisits,
+    appVisitsReady,
+    appVisitsLoading,
     weeklySales,
     weeklySalesLoading,
     weeklySalesReady,
-    appVisits,
-    appVisitsLoading,
-    appVisitsReady,
   } = usePortal();
 
   const [clicks, setClicks] = useState<ProductClickStats | null>(null);
@@ -624,7 +636,6 @@ function DashboardPage() {
 
   const revenue = orders.reduce((s, o) => s + o.amount, 0);
   const pending = orders.filter((o) => o.status === "Pending").length;
-  const alerts = products.filter((p) => stockStatus(p) !== "In Stock");
   const appVisitsHeadline = appVisitsReady
     ? String(appVisits?.arrivedThisWeek ?? 0)
     : appVisitsLoading
@@ -633,6 +644,33 @@ function DashboardPage() {
   const appVisitsNote = appVisitsReady
     ? `${appVisits?.arrivedCount ?? 0} arrived total · ${appVisits?.startedCount ?? 0} in progress`
     : "Customer Get Directions arrivals";
+
+  const metrics = useMemo(() => {
+    const today = localDateKey();
+    const monthPrefix = today.slice(0, 7);
+
+    const totalProducts = products.length;
+    const published = products.filter((p) => p.status === "published").length;
+    const draft = products.filter((p) => p.status === "draft").length;
+    const outOfStock = products.filter((p) => p.stock <= 0).length;
+    const lowStock = products.filter((p) => p.stock > 0 && p.stock < 5).length;
+    const todaysOrders = orders.filter((o) => orderDateKey(o) === today).length;
+    const monthlySales = orders
+      .filter((o) => orderDateKey(o).startsWith(monthPrefix))
+      .reduce((sum, o) => sum + o.amount, 0);
+
+    return {
+      totalProducts,
+      published,
+      draft,
+      lowStock,
+      outOfStock,
+      unreadMessages,
+      todaysOrders,
+      monthlySales,
+      alerts: products.filter((p) => stockStatus(p) !== "In Stock"),
+    };
+  }, [orders, products, unreadMessages]);
 
   const chartRows = prepareWeeklySalesChartRows(weeklySales);
   const weekCount = chartRows.length;
@@ -645,10 +683,12 @@ function DashboardPage() {
   const subtitle =
     weekCount > 0
       ? `${storeLabel} · last ${weekCount} week${weekCount === 1 ? "" : "s"}`
-      : `${storeLabel} · weekly sales`;
+      : `${storeLabel} · business overview`;
 
   const chartsBusy = weeklySalesLoading && !weeklySalesReady;
   const chartsEmpty = weeklySalesReady && chartRows.length === 0;
+  const metricsBusy = (productsLoading && !productsReady) || (ordersLoading && !ordersReady);
+  const { alerts } = metrics;
 
   return (
     <PortalLayout title="Dashboard Overview" subtitle={subtitle}>
@@ -663,56 +703,118 @@ function DashboardPage() {
           </Button>
         </div>
       )}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 sm:gap-4">
-        <Metric
-          icon={TrendingUp}
-          label="Total revenue"
-          value={formatKES(revenue)}
-          note="All recorded M-Pesa sales"
-        />
-        <Metric
-          icon={Package}
-          label="Active products"
-          value={String(products.filter((p) => p.active).length)}
-          note={`${alerts.length} need attention`}
-        />
-        <Metric
-          icon={MessagesSquare}
-          label="Unread messages"
-          value={String(unreadMessages)}
-          note={`${threads.length} farmer conversations`}
-        />
-        <Metric
-          icon={Users}
-          label="Pending follow-ups"
-          value={String(pending)}
-          note="Customers awaiting a check-in"
-        />
-        <Metric icon={MapPin} label="App Visits" value={appVisitsHeadline} note={appVisitsNote} />
-        <Metric
-          icon={MousePointerClick}
-          label="Product clicks (7 days)"
-          value={clicks ? String(clicks.last7Days) : clicksFailed ? "—" : "…"}
-          note={
-            clicks ? `${clicks.today} today · ${clicks.total} all time` : "Taps in the mobile app"
-          }
-        />
-      </div>
+      {metricsBusy ? (
+        <PortalMetricSkeleton />
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 sm:gap-4">
+          <Metric
+            icon={Package}
+            label="Total products"
+            value={String(metrics.totalProducts)}
+            note="All items in your catalogue"
+            tone="default"
+          />
+          <Metric
+            icon={PackageOpen}
+            label="Published products"
+            value={String(metrics.published)}
+            note="Visible to farmers"
+            tone="success"
+          />
+          <Metric
+            icon={FileWarning}
+            label="Draft products"
+            value={String(metrics.draft)}
+            note="Not yet published"
+            tone="muted"
+          />
+          <Metric
+            icon={AlertTriangle}
+            label="Low stock"
+            value={String(metrics.lowStock)}
+            note="Fewer than 5 units left"
+            tone={metrics.lowStock > 0 ? "warning" : "default"}
+          />
+          <Metric
+            icon={PackageX}
+            label="Out of stock"
+            value={String(metrics.outOfStock)}
+            note="Zero units on the shelf"
+            tone={metrics.outOfStock > 0 ? "danger" : "default"}
+          />
+          <Metric
+            icon={MessagesSquare}
+            label="Unread messages"
+            value={String(metrics.unreadMessages)}
+            note={`${threads.length} farmer conversations`}
+            tone={metrics.unreadMessages > 0 ? "warning" : "default"}
+          />
+          <Metric
+            icon={Receipt}
+            label="Today's orders"
+            value={String(metrics.todaysOrders)}
+            note="Orders recorded today"
+            tone="default"
+          />
+          <Metric
+            icon={TrendingUp}
+            label="Monthly sales"
+            value={formatKES(metrics.monthlySales)}
+            note="Sales in the current month"
+            tone="success"
+          />
+          <Metric
+            icon={TrendingUp}
+            label="Total revenue"
+            value={formatKES(revenue)}
+            note="All recorded M-Pesa sales"
+            tone="success"
+          />
+          <Metric
+            icon={Users}
+            label="Pending follow-ups"
+            value={String(pending)}
+            note="Customers awaiting a check-in"
+            tone={pending > 0 ? "warning" : "default"}
+          />
+          <Metric
+            icon={MapPin}
+            label="App visits"
+            value={appVisitsHeadline}
+            note={appVisitsNote}
+            tone="default"
+          />
+          <Metric
+            icon={MousePointerClick}
+            label="Product clicks (7 days)"
+            value={clicks ? String(clicks.last7Days) : clicksFailed ? "—" : "…"}
+            note={
+              clicks ? `${clicks.today} today · ${clicks.total} all time` : "Taps in the mobile app"
+            }
+            tone="default"
+          />
+        </div>
+      )}
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-5 grid gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">Weekly sales by category</CardTitle>
+            <CardTitle className="font-display text-base">Weekly sales by category</CardTitle>
           </CardHeader>
           <CardContent className="h-56 min-w-0 overflow-x-auto pl-0 sm:h-72">
             {chartsBusy ? (
-              <p className="grid h-full place-items-center text-sm text-muted-foreground">
-                Loading weekly sales…
-              </p>
+              <div className="flex h-full flex-col justify-end gap-2 px-4 pb-2">
+                <Skeleton className="h-24 w-full rounded-md" />
+                <Skeleton className="h-16 w-4/5 rounded-md" />
+                <Skeleton className="h-20 w-3/5 rounded-md" />
+              </div>
             ) : chartsEmpty ? (
-              <p className="grid h-full place-items-center text-sm text-muted-foreground">
-                No sales recorded yet
-              </p>
+              <PortalEmptyState
+                icon={BarChart3}
+                title="No sales recorded yet"
+                description="Weekly category sales will appear here once orders come in."
+                className="h-full border-0 bg-transparent py-8"
+              />
             ) : (
               <ResponsiveContainer width="100%" height="100%" minWidth={280}>
                 <BarChart data={chartRows} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
@@ -743,17 +845,20 @@ function DashboardPage() {
 
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">Revenue trend</CardTitle>
+            <CardTitle className="font-display text-base">Revenue trend</CardTitle>
           </CardHeader>
           <CardContent className="h-56 min-w-0 overflow-x-auto pl-0 sm:h-72">
             {chartsBusy ? (
-              <p className="grid h-full place-items-center text-sm text-muted-foreground">
-                Loading…
-              </p>
+              <div className="flex h-full items-end px-4 pb-4">
+                <Skeleton className="h-32 w-full rounded-md" />
+              </div>
             ) : chartsEmpty ? (
-              <p className="grid h-full place-items-center text-sm text-muted-foreground">
-                No sales recorded yet
-              </p>
+              <PortalEmptyState
+                icon={TrendingUp}
+                title="No revenue trend yet"
+                description="Your weekly revenue line will show once sales start."
+                className="h-full border-0 bg-transparent py-8"
+              />
             ) : (
               <ResponsiveContainer width="100%" height="100%" minWidth={280}>
                 <LineChart data={trend} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
@@ -775,37 +880,53 @@ function DashboardPage() {
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-5 grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base">
+            <CardTitle className="flex items-center gap-2 font-display text-base">
               <AlertTriangle className="h-4 w-4 text-warning" /> Stock & expiry alerts
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            {alerts.slice(0, 5).map((p) => (
-              <div
-                key={p.id}
-                className="flex items-center gap-3 rounded-md border border-border p-2.5"
-              >
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-muted text-lg">
-                  {p.image}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{p.name}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {p.stock} in stock · {p.expiry ? `expires ${p.expiry}` : "no expiry date"}
-                  </span>
-                </span>
-                <Badge variant="secondary" className="shrink-0">
-                  {stockStatus(p)}
-                </Badge>
-              </div>
-            ))}
-            {!alerts.length && (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                All stock is healthy.
-              </p>
+            {productsLoading && !productsReady ? (
+              <PortalListSkeleton rows={3} />
+            ) : (
+              <>
+                {alerts.slice(0, 5).map((p) => {
+                  const cover = p.images?.[0] ?? p.imageUrl;
+                  return (
+                    <div
+                      key={p.id}
+                      className="flex items-center gap-3 rounded-md border border-border bg-card p-2.5 transition-colors hover:bg-accent/40"
+                    >
+                      <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-md bg-muted text-lg">
+                        {cover ? (
+                          <img src={cover} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          p.image
+                        )}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">{p.name}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {p.stock} in stock · {p.expiry ? `expires ${p.expiry}` : "no expiry date"}
+                        </span>
+                      </span>
+                      <Badge variant="secondary" className="shrink-0">
+                        {stockStatus(p)}
+                      </Badge>
+                    </div>
+                  );
+                })}
+                {!alerts.length ? (
+                  <PortalEmptyState
+                    icon={Package}
+                    title="All stock is healthy"
+                    description="No low-stock or expiry alerts right now."
+                    className="py-8"
+                  />
+                ) : null}
+              </>
             )}
             <Button asChild variant="outline" size="sm" className="w-full">
               <Link to="/inventory">Manage inventory</Link>
@@ -815,26 +936,39 @@ function DashboardPage() {
 
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base">
+            <CardTitle className="flex items-center gap-2 font-display text-base">
               <Receipt className="h-4 w-4 text-primary" /> Latest orders
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            {orders.slice(0, 5).map((o) => (
-              <div
-                key={o.id}
-                className="flex flex-wrap items-center gap-2 rounded-md border border-border p-2.5"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{o.customer}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {o.product} · {o.mpesaCode}
+            {ordersLoading && !ordersReady ? (
+              <PortalListSkeleton rows={3} />
+            ) : orders.length === 0 ? (
+              <PortalEmptyState
+                icon={Receipt}
+                title="No orders yet"
+                description="Counter and farmer orders will show up here."
+                className="py-8"
+              />
+            ) : (
+              orders.slice(0, 5).map((o) => (
+                <div
+                  key={o.id}
+                  className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-card p-2.5 transition-colors hover:bg-accent/40"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{o.customer}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {o.product} · {o.mpesaCode}
+                    </span>
                   </span>
-                </span>
-                <ChannelBadge channel={o.channel} />
-                <span className="text-sm font-semibold tabular-nums">{formatKES(o.amount)}</span>
-              </div>
-            ))}
+                  <ChannelBadge channel={o.channel} />
+                  <span className="text-sm font-semibold tabular-nums text-primary">
+                    {formatKES(o.amount)}
+                  </span>
+                </div>
+              ))
+            )}
             <Button asChild variant="outline" size="sm" className="w-full">
               <Link to="/orders">Open sales & orders log</Link>
             </Button>
@@ -894,22 +1028,37 @@ function Metric({
   label,
   value,
   note,
+  tone = "default",
 }: {
   icon: typeof TrendingUp;
   label: string;
   value: string;
   note: string;
+  tone?: "default" | "success" | "warning" | "danger" | "muted";
 }) {
   return (
-    <Card>
+    <Card className="transition-colors hover:border-primary/25 hover:bg-accent/20">
       <CardContent className="p-4">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-muted-foreground">{label}</span>
-          <span className="grid h-8 w-8 place-items-center rounded-md border border-border bg-muted text-muted-foreground">
+          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            {label}
+          </span>
+          <span
+            className={cn(
+              "grid h-8 w-8 place-items-center rounded-md border",
+              tone === "default" && "border-primary/20 bg-primary-soft text-primary",
+              tone === "success" && "border-success/25 bg-success/10 text-success",
+              tone === "warning" && "border-warning/30 bg-warning/15 text-warning-foreground",
+              tone === "danger" && "border-destructive/25 bg-destructive/10 text-destructive",
+              tone === "muted" && "border-border bg-muted text-muted-foreground",
+            )}
+          >
             <Icon className="h-4 w-4" />
           </span>
         </div>
-        <p className="mt-2 truncate text-2xl font-bold tabular-nums tracking-tight">{value}</p>
+        <p className="mt-2 truncate font-display text-2xl font-bold tabular-nums tracking-tight text-foreground">
+          {value}
+        </p>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">{note}</p>
       </CardContent>
     </Card>

@@ -18,7 +18,14 @@ export function formatApiError(err: unknown, fallback = "Request failed"): strin
   }
 
   const body = err.body;
-  if (typeof body === "string" && body.trim()) return body;
+  if (typeof body === "string" && body.trim()) {
+    const t = body.trimStart().toLowerCase();
+    // Never surface Django/HTML error pages in the UI.
+    if (t.startsWith("<!doctype html") || t.startsWith("<html")) {
+      return err.message || fallback;
+    }
+    return body;
+  }
   if (body && typeof body === "object") {
     const record = body as Record<string, unknown>;
     if (typeof record.detail === "string") return record.detail;
